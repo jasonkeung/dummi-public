@@ -76,7 +76,7 @@ jobs:
         run: |
           docker run --detach --publish "127.0.0.1:8080:$PORT" --name dummi-ci dummi-ci
           base=http://127.0.0.1:8080
-          curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 "$base$HEALTH_PATH"
+          curl --fail --silent --show-error --max-time 5 --retry 12 --retry-all-errors --retry-delay 2 "$base$HEALTH_PATH"
           if [ "$SERVICE" = web ]; then
             curl --fail --silent --show-error "$base/games/wordle" > response.html
             grep -Fq '<title>Dummi</title>' response.html

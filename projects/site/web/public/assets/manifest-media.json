@@ -1,0 +1,18 @@
+{
+  "name": "Media",
+  "short_name": "Media",
+  "description": "Media is your private library for photos and videos.",
+  "start_url": "/media",
+  "scope": "/media",
+  "icons": [
+    {
+      "src": "/assets/media-icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ],
+  "display": "standalone",
+  "theme_color": "#f9f4ec",
+  "background_color": "#f9f4ec"
+}

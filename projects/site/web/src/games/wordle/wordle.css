@@ -1,0 +1,52 @@
+/* Wordle-only animations, scoped under .jk-wordle so they never leak into
+   other routes. Uses tokens from ../games-theme.css (.jk-games). */
+
+.jk-wordle .jk-tile-flip {
+  animation: jk-tile-flip 350ms ease forwards;
+  transform-style: preserve-3d;
+}
+
+@keyframes jk-tile-flip {
+  0% { transform: rotateX(0deg); }
+  50% { transform: rotateX(90deg); }
+  100% { transform: rotateX(0deg); }
+}
+
+.jk-wordle .jk-tile-pop {
+  animation: jk-tile-pop 100ms ease;
+}
+
+@keyframes jk-tile-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.jk-wordle .jk-tile-shake {
+  animation: jk-tile-shake 350ms ease;
+}
+
+@keyframes jk-tile-shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+
+.jk-wordle .jk-key {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.jk-wordle .jk-key:hover {
+  filter: brightness(0.96);
+}
+
+.jk-wordle .jk-wordle-toast {
+  animation: jk-wordle-toast-in 120ms ease;
+}
+
+@keyframes jk-wordle-toast-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}

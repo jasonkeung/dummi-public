@@ -1,0 +1,18 @@
+FROM python:3.12-slim-bookworm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home mediaworker
+
+WORKDIR /app
+COPY worker/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+COPY worker/runner.py worker/queue.py ./worker/
+COPY worker/jobs/ ./worker/jobs/
+COPY backend/media/__init__.py backend/media/config.py backend/media/storage.py ./backend/media/
+
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    MEDIA_WORKER_SCRATCH=/tmp/media-worker OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
+USER 10001
+CMD ["python", "-m", "worker.runner"]

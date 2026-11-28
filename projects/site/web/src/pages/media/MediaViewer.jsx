@@ -1,0 +1,162 @@
+import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, Film, Images, X } from 'lucide-react';
+import { Button } from './controls';
+import { assetPath, mediaRequest, presignedUrl } from './api';
+import { captureDay, displayDate, readableMetadata } from './format';
+import MediaDialog, { MediaDialogClose, MediaDialogTitle } from './MediaDialog';
+
+function AssetPreview({ token, asset, video }) {
+  const [preview, setPreview] = useState(null);
+  const [original, setOriginal] = useState(null);
+  const [failed, setFailed] = useState(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [lookupError, setLookupError] = useState(false);
+  const kind = video ? 'proxy' : 'thumbnail';
+  const hasPreview = preview !== null;
+  const derivative = preview?.derivatives?.[kind];
+  const signedPreview = presignedUrl(derivative?.url);
+  const src = original || signedPreview;
+  const loadFailed = Boolean(src && failed === src);
+  const processing = ['pending', 'processing'].includes(derivative?.status ?? 'pending');
+  const PreviewIcon = video ? Film : Images;
+
+  useEffect(() => {
+    if (hasPreview) return;
+    const controller = new AbortController();
+    mediaRequest(token, assetPath(asset.id), { signal: controller.signal })
+      .then((item) => {
+        if (!controller.signal.aborted) {
+          setLookupError(false);
+          setPreview(item);
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) setLookupError(true); });
+    return () => controller.abort();
+  }, [token, asset.id, hasPreview]);
+
+  async function openOriginal() {
+    setLookingUp(true);
+    setLookupError(false);
+    try {
+      const { url } = await mediaRequest(token, `${assetPath(asset.id)}/url?kind=original&download=0`);
+      const signed = presignedUrl(url);
+      if (!signed) throw new Error('Invalid original URL');
+      setFailed(null);
+      setOriginal(signed);
+    } catch {
+      setLookupError(true);
+    } finally {
+      setLookingUp(false);
+    }
+  }
+
+  const status = loadFailed ? (original ? 'This browser could not open the original.' : 'Could not open the preview.')
+    : lookupError ? 'Could not open the media. Try again.'
+      : lookingUp ? 'Opening original…'
+        : !preview ? 'Opening preview…'
+          : processing ? 'Processing preview…' : 'Preview unavailable';
+
+  return (
+    <>
+      <div className="mt-4 overflow-hidden rounded-xl bg-(--surface-inverse)">
+        {src && !loadFailed ? video ? (
+          <video key={src} src={src} controls playsInline preload="auto" aria-label={asset.filename}
+            onError={() => setFailed(src)} className="aspect-video max-h-[55dvh] w-full" />
+        ) : (
+          <img src={src} alt={asset.filename} referrerPolicy="no-referrer" onError={() => setFailed(src)} className="aspect-video max-h-[55dvh] w-full object-contain" />
+        ) : (
+          <div className="grid aspect-video max-h-[45dvh] place-content-center justify-items-center gap-3 px-4 text-center text-(--text-inverse)">
+            <PreviewIcon aria-hidden="true" className="size-6" />
+            <p role="status">{status}</p>
+          </div>
+        )}
+      </div>
+      {(!src || loadFailed || (!original && !video)) && (preview || lookupError) && (
+        <Button variant="outline" className="mt-3" onClick={openOriginal} disabled={lookingUp}>Open original</Button>
+      )}
+    </>
+  );
+}
+
+function AssetDetails({ token, asset, devices }) {
+  const [download, setDownload] = useState('idle');
+  const { duration, camera, resolution, location } = readableMetadata(asset);
+  const rows = [
+    ['Date', displayDate(captureDay(asset.captured_at), true)],
+    ['Duration', duration],
+    ['Camera', camera || devices.find((device) => device.id === asset.device_id)?.name],
+    ['Resolution', resolution],
+    ['Location', location],
+  ].filter(([, value]) => value);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    if (download !== 'requested') return;
+    mediaRequest(token, `${assetPath(asset.id)}/url?kind=original&download=1`, { signal: controller.signal })
+      .then(({ url }) => {
+        if (controller.signal.aborted) return;
+        const href = presignedUrl(url);
+        if (!href) throw new Error('Invalid download URL');
+        const link = document.createElement('a');
+        link.href = href;
+        link.download = asset.filename;
+        link.referrerPolicy = 'no-referrer';
+        link.click();
+        setDownload('idle');
+      })
+      .catch(() => { if (!controller.signal.aborted) setDownload('failed'); });
+    return () => controller.abort();
+  }, [download, token, asset.id, asset.filename]);
+
+  return (
+    <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
+      <dl className="flex flex-wrap gap-x-5 gap-y-3">
+        {rows.map(([label, value]) => <div key={label}>
+          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dd className="text-sm font-medium">{value}</dd>
+        </div>)}
+      </dl>
+      <div>
+        <Button onClick={() => setDownload('requested')} disabled={download === 'requested'}>
+          <Download aria-hidden="true" /> {download === 'requested' ? 'Preparing download…' : 'Download original'}
+        </Button>
+        {download === 'failed' && <p role="alert" className="mt-1 text-sm">Could not start download.</p>}
+      </div>
+    </div>
+  );
+}
+
+export default function MediaViewer({ token, asset, devices, close, previous, next }) {
+  const video = asset.media_type === 'video';
+
+  function navigate(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLMediaElement) return;
+    const action = event.key === 'ArrowLeft' ? previous : event.key === 'ArrowRight' ? next : null;
+    if (action) {
+      event.preventDefault();
+      action();
+    }
+  }
+
+  return (
+    <MediaDialog onClose={close} onKeyDown={navigate} initialFocus="#media-close-viewer" wide>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">{video ? 'Video' : 'Photo'}</p>
+          <MediaDialogTitle className="mt-1 break-all text-xl font-semibold">{asset.filename}</MediaDialogTitle>
+        </div>
+        <div className="flex gap-0.5">
+          <Button variant="ghost" size="icon" aria-label="Previous item" onClick={previous} disabled={!previous}><ChevronLeft aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Next item" onClick={next} disabled={!next}><ChevronRight aria-hidden="true" /></Button>
+          <MediaDialogClose id="media-close-viewer" variant="ghost" size="icon" aria-label="Close viewer"><X aria-hidden="true" /></MediaDialogClose>
+        </div>
+      </div>
+      <AssetPreview key={`preview-${asset.id}`} token={token} asset={asset} video={video} />
+      <AssetDetails key={`details-${asset.id}`} token={token} asset={asset} devices={devices} />
+      <details className="mt-5 border-t border-border pt-3 text-sm text-muted-foreground">
+        <summary className="cursor-pointer">Notes</summary>
+        <p className="mt-2">Notes are coming later.</p>
+      </details>
+    </MediaDialog>
+  );
+}

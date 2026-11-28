@@ -1,0 +1,220 @@
+import { useEffect, useRef, useState } from 'react';
+import { Film, Images, MapPin, Play, RefreshCw, Search } from 'lucide-react';
+import { Card } from '@dummi/design-system/card';
+import { assetPath, mediaRequest, presignedUrl } from './api';
+import { displayDate, mediaGroups, readableMetadata } from './format';
+import MediaViewer from './MediaViewer';
+import { Button, Input } from './controls';
+
+const filters = [['all', 'All'], ['video', 'Videos'], ['image', 'Photos']];
+const galleryTypes = new Set(['video', 'image']);
+const preloadDistance = 600;
+
+function Thumbnail({ asset, token }) {
+  const [replacement, setReplacement] = useState(undefined);
+  const url = replacement === undefined ? presignedUrl(asset.derivatives?.thumbnail?.url) : replacement;
+  const video = asset.media_type === 'video';
+  const time = readableMetadata(asset).duration;
+  const pending = !['failed', 'ready'].includes(asset.derivatives?.thumbnail?.status);
+  const Icon = video ? Film : Images;
+
+  // A signed URL can expire before a lazy image enters the viewport.
+  async function renew() {
+    setReplacement(null);
+    if (replacement !== undefined) return;
+    try {
+      const { url: signed } = await mediaRequest(token, `${assetPath(asset.id)}/url?kind=thumbnail`);
+      setReplacement(presignedUrl(signed));
+    } catch {}
+  }
+
+  return (
+    <span className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-muted">
+      {url
+        ? <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={renew} className="size-full object-cover transition-transform motion-safe:group-hover:scale-105" />
+        : <span className="grid size-full place-content-center justify-items-center gap-1 px-2 text-center text-xs text-muted-foreground">
+          <Icon aria-hidden="true" className="size-5" />
+          {pending ? 'Processing preview…' : 'Preview unavailable'}
+        </span>}
+      {video && <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-xs text-white">
+        <Play aria-hidden="true" className="size-3 fill-current" /> {time ?? <span className="sr-only">Video</span>}
+      </span>}
+    </span>
+  );
+}
+
+function Timeline({ groups, select, token }) {
+  return groups.map(([day, assets], index) => {
+    const locations = [...new Set(assets.map((asset) => readableMetadata(asset).location).filter(Boolean))];
+    return (
+      <section key={day ?? 'undated'} aria-labelledby={`media-day-${index}`} className="mt-8">
+        <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id={`media-day-${index}`} className="font-(family-name:--font-display) text-2xl font-semibold tracking-tight uppercase">
+            {displayDate(day)}
+          </h2>
+          {locations.length === 1 && <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+            <MapPin aria-hidden="true" className="size-3.5" /> {locations[0]}
+          </span>}
+        </div>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+          {assets.map((asset) => (
+            <li key={asset.id} className="min-w-0">
+              <button type="button" onClick={() => select(asset.id)} aria-haspopup="dialog" className="group block w-full cursor-pointer rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+                <Thumbnail key={asset.derivatives?.thumbnail?.url} asset={asset} token={token} />
+                <span className="mt-1.5 block truncate px-0.5 text-sm text-muted-foreground" title={asset.filename}>{asset.filename}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  });
+}
+
+export default function LibraryTimeline({ token, devices }) {
+  const [request, setRequest] = useState({ filter: 'all', offset: 0, revision: 0, attempt: 0 });
+  const { filter, offset, revision, attempt } = request;
+  const [selectedId, setSelectedId] = useState(null);
+  const [result, setResult] = useState(null);
+  const sentinel = useRef(null);
+  const accessToken = useRef(token);
+  const current = result?.filter === filter && result.revision === revision;
+  const assets = current ? result.assets : [];
+  const nextOffset = current ? result.nextOffset : null;
+  const loading = !current || result.offset !== offset || result.attempt !== attempt;
+  const error = !loading && result.error;
+  const canPreload = !loading && !error && nextOffset !== null;
+  const groups = mediaGroups(assets);
+  const ordered = groups.flatMap(([, items]) => items);
+  const selection = ordered.findIndex(({ id }) => id === selectedId);
+
+  // Token rotation should not refetch a page or implicitly retry a failed page.
+  useEffect(() => { accessToken.current = token; }, [token]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = new URLSearchParams({ limit: '50', offset: String(offset) });
+    if (filter !== 'all') query.set('media_type', filter);
+    mediaRequest(accessToken.current, `/assets?${query}`, { signal: controller.signal })
+      .then(({ assets: page, next_offset: next }) => {
+        if (controller.signal.aborted) return;
+        const entries = page.filter((item) => galleryTypes.has(item.media_type));
+        setResult((previous) => {
+          const retained = offset && previous?.filter === filter && previous.revision === revision
+            ? previous.assets : [];
+          const combined = new Map([...retained, ...entries].map((item) => [item.id, item]));
+          return {
+            filter, revision, offset, attempt, assets: [...combined.values()],
+            nextOffset: Number.isSafeInteger(next) && next > offset ? next : null,
+          };
+        });
+      })
+      .catch((failure) => {
+        if (controller.signal.aborted) return;
+        setResult((previous) => ({
+          filter, revision, offset, attempt, error: failure.status || true,
+          assets: offset && previous?.filter === filter && previous.revision === revision ? previous.assets : [],
+          nextOffset: null,
+        }));
+      });
+    return () => controller.abort();
+  }, [filter, offset, revision, attempt]);
+
+  useEffect(() => {
+    const target = sentinel.current;
+    if (!canPreload || !target) return;
+
+    let active = true;
+    function advance() {
+      if (!active) return;
+      active = false;
+      setRequest((currentRequest) => currentRequest === request ? { ...request, offset: nextOffset } : currentRequest);
+    }
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) advance();
+      }, { rootMargin: `0px 0px ${preloadDistance}px 0px` });
+      observer.observe(target);
+      return () => { active = false; observer.disconnect(); };
+    }
+
+    function checkPosition() {
+      if (target.getBoundingClientRect().top <= window.innerHeight + preloadDistance) advance();
+    }
+    window.addEventListener('scroll', checkPosition, { passive: true });
+    window.addEventListener('resize', checkPosition);
+    checkPosition();
+    return () => {
+      active = false;
+      window.removeEventListener('scroll', checkPosition);
+      window.removeEventListener('resize', checkPosition);
+    };
+  }, [canPreload, nextOffset, request]);
+
+  function choose(nextFilter) {
+    if (nextFilter === filter) return;
+    refresh(nextFilter);
+  }
+
+  function refresh(nextFilter = filter) {
+    setSelectedId(null);
+    setRequest((previous) => ({ filter: nextFilter, offset: 0, revision: previous.revision + 1, attempt: 0 }));
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4 pt-8 sm:pt-12">
+        <div>
+          <h1 className="font-(family-name:--font-display) text-5xl leading-none font-semibold tracking-tight uppercase sm:text-6xl">Library</h1>
+          <p className="mt-2 text-muted-foreground">Your photos and videos, together.</p>
+        </div>
+        <div className="relative w-full max-w-56">
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" aria-label="Search library (coming later)" placeholder="Search · coming later" disabled className="pl-9" />
+        </div>
+      </div>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+        <div className="flex items-center gap-1.5" role="group" aria-label="Media type">
+          {filters.map(([value, label]) => (
+            <Button key={value} size="sm" variant={filter === value ? 'secondary' : 'ghost'} className="rounded-full px-4" aria-pressed={filter === value} onClick={() => choose(value)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+        <div className="flex gap-1">
+          <Button variant="ghost" size="sm" disabled title="Trips are coming later">Trips <span className="sr-only">(coming later)</span></Button>
+          <Button variant="ghost" size="icon" aria-label="Refresh library" onClick={() => refresh()} disabled={loading} title="Refresh library"><RefreshCw aria-hidden="true" /></Button>
+        </div>
+      </div>
+      <Timeline groups={groups} select={setSelectedId} token={token} />
+      <p role="status" className={loading ? 'mt-8 text-sm text-muted-foreground' : 'sr-only'}>
+        {loading ? `Loading ${offset ? 'more items' : 'your library'}…` : ''}
+      </p>
+      {error && <Card className="mt-8 items-start gap-3 p-5">
+        <p role="alert">{error === 403 ? 'This Google account does not have access to Media.'
+          : offset ? 'Could not load more items.' : 'Could not load your library.'}</p>
+        {(offset > 0 || error !== 403) && (
+          <Button variant="outline" onClick={() => setRequest((previous) => previous === request
+            ? { ...previous, attempt: previous.attempt + 1 } : previous)}>Try again</Button>
+        )}
+      </Card>}
+      {!loading && !error && assets.length === 0 && nextOffset === null && (
+        <Card className="mt-12 grid justify-items-center gap-2 border-dashed border-input p-10 text-center shadow-none">
+          <Images aria-hidden="true" className="size-8 text-(--accent-primary-hover)" />
+          <h2 className="text-lg font-semibold">{filter === 'all' ? 'Your library is empty' : `No ${filter === 'video' ? 'videos' : 'photos'} yet`}</h2>
+          <p className="text-sm text-muted-foreground">{filter === 'all' ? 'Photos and videos will appear here after your first backup.' : 'Try the All filter to see everything in your library.'}</p>
+        </Card>
+      )}
+      {canPreload && <div ref={sentinel} aria-hidden="true" className="h-px" />}
+      {!loading && !error && assets.length > 0 && nextOffset === null && (
+        <p className="mt-8 text-sm text-muted-foreground">End of library</p>
+      )}
+      {selection >= 0 && (
+        <MediaViewer token={token} asset={ordered[selection]} devices={devices} close={() => setSelectedId(null)}
+          previous={selection > 0 ? () => setSelectedId(ordered[selection - 1].id) : null}
+          next={selection < ordered.length - 1 ? () => setSelectedId(ordered[selection + 1].id) : null} />
+      )}
+    </>
+  );
+}

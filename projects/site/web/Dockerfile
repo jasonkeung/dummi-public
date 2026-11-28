@@ -1,0 +1,21 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+
+COPY package.json package-lock.json .npmrc ./
+COPY packages/design-system/package.json packages/design-system/package.json
+COPY projects/site/web/package.json projects/site/web/package.json
+RUN npm ci
+
+COPY packages/design-system/ packages/design-system/
+COPY projects/site/web/ projects/site/web/
+
+ARG VITE_API_URL
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+RUN npm run build
+
+FROM nginx:stable-alpine
+COPY projects/site/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/projects/site/web/dist/ /usr/share/nginx/html/
+
+EXPOSE 80

@@ -1,0 +1,23 @@
+{
+  "name": "@dummi/design-system",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./button": "./src/button.jsx",
+    "./card": "./src/card.jsx",
+    "./input": "./src/input.jsx",
+    "./label": "./src/label.jsx",
+    "./utils": "./src/utils.js",
+    "./tokens.css": "./src/tokens.css"
+  },
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.2.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.3.1"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

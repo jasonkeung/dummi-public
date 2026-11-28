@@ -1,0 +1,112 @@
+/* Word Hunt styling, scoped under .jk-wordhunt. Uses the shared games-theme.css
+   tokens so light/dark/jaycee all fall out for free. */
+
+.jk-wordhunt-statbar {
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.jk-wordhunt-stat--right {
+  text-align: right;
+}
+
+.jk-wordhunt-stat-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 26px;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.jk-wordhunt-stat-value--danger {
+  color: var(--state-danger);
+}
+
+.jk-wordhunt-current-word {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: var(--accent-primary);
+  text-align: center;
+  min-height: 1.2em;
+}
+
+.jk-wordhunt-grid,
+.jk-wordhunt-cell {
+  /* touch-action alone doesn't stop iOS Safari's long-press text-selection
+     loupe/callout during a drag - these webkit-specific properties are what
+     actually suppress it. -webkit-user-select needs the "none" value form
+     (not just the unprefixed user-select) for older iOS Safari to respect it. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.jk-wordhunt-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(24px, 8vw, 42px);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+  touch-action: none;
+}
+
+.jk-wordhunt-cell:active {
+  transform: scale(0.96);
+}
+
+.jk-wordhunt-toast {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface-strong);
+  color: var(--text-on-strong);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  z-index: 50;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.jk-wordhunt-found-strip {
+  width: 100%;
+  max-width: 420px;
+  min-height: 34px;
+  max-height: 66px;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.jk-wordhunt-found-chip {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}

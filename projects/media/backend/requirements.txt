@@ -1,0 +1,5 @@
+boto3==1.38.46
+fastapi==0.115.6
+python-dotenv==1.0.1
+supabase==2.16.0
+uvicorn==0.34.0

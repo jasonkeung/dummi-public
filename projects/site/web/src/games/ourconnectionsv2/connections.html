@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Our Connections</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&family=Fredoka:wght@500;600;700&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream: #FDE8F1;
+    --charcoal: #3A2E2A;
+    --pink: #E8637A;
+    --title-purple: #8E5FC7;
+    --tile-border: #F0D3E1;
+    --yellow: #F4D35E;
+    --green: #93C572;
+    --blue: #85A9DA;
+    --purple: #C695DE;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    position: relative;
+    overflow-x: hidden;
+    background: var(--cream);
+    background-image:
+      radial-gradient(circle at 10% 15%, rgba(232,99,122,0.07) 0, transparent 40%),
+      radial-gradient(circle at 90% 85%, rgba(147,197,114,0.08) 0, transparent 40%);
+    font-family: 'Fredoka', sans-serif;
+    color: var(--charcoal);
+    display:flex;
+    justify-content:center;
+    padding: 32px 16px 60px;
+  }
+
+  .bg-decor{
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .bg-decor svg{
+    position: absolute;
+  }
+
+  .wrap{
+    position: relative;
+    z-index: 1;
+    width:100%;
+    max-width: 480px;
+    text-align:center;
+  }
+
+  .heart{
+    font-size: 22px;
+    display:inline-block;
+    margin-bottom: 2px;
+  }
+
+  h1{
+    font-family:'Nunito', sans-serif;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    margin: 0 0 6px;
+    color: var(--title-purple);
+    line-height: 1;
+  }
+
+  .subtitle{
+    font-size: 14px;
+    color: #8a7a72;
+    margin: 0 0 2px;
+    letter-spacing: 0.3px;
+  }
+
+  .subtitle + .subtitle{
+    margin: 0 0 22px;
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+
+  .solved-row{
+    width:100%;
+    padding: 16px 8px;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    animation: pop 0.35s ease;
+    text-align:center;
+  }
+
+  .solved-row .cat-name{
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.5px;
+  }
+
+  .solved-row .cat-words{
+    font-size: 13px;
+    margin-top: 3px;
+    letter-spacing: 0.5px;
+  }
+
+  @keyframes pop{
+    0%{ transform: scale(0.85); opacity:0; }
+    100%{ transform: scale(1); opacity:1; }
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .tile{
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    border: none;
+    background: #ffffff;
+    box-shadow: 0 0 0 1.5px var(--tile-border) inset;
+    font-family:'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 12.5px;
+    letter-spacing: 0.2px;
+    color: var(--charcoal);
+    cursor: pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding: 4px;
+    transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
+    user-select:none;
+  }
+
+  .tile:hover{
+    transform: translateY(-2px);
+  }
+
+  .tile.selected{
+    background: var(--charcoal);
+    color: #fff;
+    box-shadow:none;
+    transform: scale(0.97);
+  }
+
+  .tile.shake{
+    animation: shake 0.4s ease;
+  }
+
+  @keyframes shake{
+    0%,100%{ transform: translateX(0); }
+    20%{ transform: translateX(-6px); }
+    40%{ transform: translateX(6px); }
+    60%{ transform: translateX(-4px); }
+    80%{ transform: translateX(4px); }
+  }
+
+  .mistakes{
+    font-size: 13px;
+    color:#8a7a72;
+    margin-bottom: 16px;
+  }
+
+  .dots{
+    display:inline-flex;
+    gap: 6px;
+    vertical-align: middle;
+    margin-left: 8px;
+  }
+
+  .dot{
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--charcoal);
+    display:inline-block;
+    transition: opacity 0.2s ease;
+  }
+
+  .dot.used{ opacity: 0.15; }
+
+  .message{
+    min-height: 30px;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--pink);
+    margin-bottom: 10px;
+  }
+
+  .controls{
+    display:flex;
+    gap: 10px;
+    justify-content:center;
+  }
+
+  button.ctrl{
+    font-family:'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    border: 1.5px solid var(--charcoal);
+    background: transparent;
+    color: var(--charcoal);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  button.ctrl:hover{
+    background: var(--charcoal);
+    color: #fff;
+  }
+
+  button.ctrl.primary{
+    background: var(--pink);
+    border-color: var(--pink);
+    color: #fff;
+  }
+
+  button.ctrl.primary:hover{
+    background: #d44f66;
+  }
+
+  button.ctrl:disabled{
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  button.ctrl:disabled:hover{
+    background: transparent;
+    color: var(--charcoal);
+  }
+
+  .end-screen{
+    margin-top: 20px;
+    font-family:'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    color: var(--pink);
+    display:none;
+  }
+
+  .end-screen.show{
+    display:block;
+    animation: pop 0.4s ease;
+  }
+
+  .end-note{
+    font-family:'Fredoka', sans-serif;
+    font-size: 13px;
+    color:#8a7a72;
+    margin-top: 4px;
+  }
+
+  .end-actions{
+    display:flex;
+    gap: 10px;
+    justify-content:center;
+    margin-top: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-decor" aria-hidden="true">
+  <svg viewBox="0 0 100 100" style="top:-20px; left:-25px; width:150px; height:150px; opacity:0.55;">
+    <g fill="#F3B6D0">
+      <circle cx="50" cy="30" r="17"/>
+      <circle cx="68" cy="42" r="17"/>
+      <circle cx="61" cy="63" r="17"/>
+      <circle cx="39" cy="63" r="17"/>
+      <circle cx="32" cy="42" r="17"/>
+    </g>
+    <circle cx="50" cy="48" r="9" fill="#FFF6EF"/>
+  </svg>
+
+  <svg viewBox="0 0 100 100" style="top:20px; right:-30px; width:120px; height:120px; opacity:0.5; transform:rotate(20deg);">
+    <g fill="#D9B8ED">
+      <circle cx="50" cy="30" r="16"/>
+      <circle cx="68" cy="42" r="16"/>
+      <circle cx="61" cy="63" r="16"/>
+      <circle cx="39" cy="63" r="16"/>
+      <circle cx="32" cy="42" r="16"/>
+    </g>
+    <circle cx="50" cy="48" r="8" fill="#FFF6EF"/>
+  </svg>
+
+  <svg viewBox="0 0 100 100" style="bottom:60px; left:-35px; width:140px; height:140px; opacity:0.45; transform:rotate(-15deg);">
+    <g fill="#D9B8ED">
+      <circle cx="50" cy="30" r="17"/>
+      <circle cx="68" cy="42" r="17"/>
+      <circle cx="61" cy="63" r="17"/>
+      <circle cx="39" cy="63" r="17"/>
+      <circle cx="32" cy="42" r="17"/>
+    </g>
+    <circle cx="50" cy="48" r="9" fill="#FFF6EF"/>
+  </svg>
+
+  <svg viewBox="0 0 100 100" style="bottom:-30px; right:-25px; width:160px; height:160px; opacity:0.55; transform:rotate(8deg);">
+    <g fill="#F3B6D0">
+      <circle cx="50" cy="30" r="18"/>
+      <circle cx="68" cy="42" r="18"/>
+      <circle cx="61" cy="63" r="18"/>
+      <circle cx="39" cy="63" r="18"/>
+      <circle cx="32" cy="42" r="18"/>
+    </g>
+    <circle cx="50" cy="48" r="9" fill="#FFF6EF"/>
+  </svg>
+
+  <svg viewBox="0 0 100 100" style="top:45%; left:-20px; width:90px; height:90px; opacity:0.4; transform:rotate(35deg);">
+    <g fill="#F3B6D0">
+      <circle cx="50" cy="30" r="16"/>
+      <circle cx="68" cy="42" r="16"/>
+      <circle cx="61" cy="63" r="16"/>
+      <circle cx="39" cy="63" r="16"/>
+      <circle cx="32" cy="42" r="16"/>
+    </g>
+    <circle cx="50" cy="48" r="8" fill="#FFF6EF"/>
+  </svg>
+
+  <svg viewBox="0 0 100 100" style="top:38%; right:-15px; width:80px; height:80px; opacity:0.4; transform:rotate(-25deg);">
+    <g fill="#D9B8ED">
+      <circle cx="50" cy="30" r="15"/>
+      <circle cx="68" cy="42" r="15"/>
+      <circle cx="61" cy="63" r="15"/>
+      <circle cx="39" cy="63" r="15"/>
+      <circle cx="32" cy="42" r="15"/>
+    </g>
+    <circle cx="50" cy="48" r="7" fill="#FFF6EF"/>
+  </svg>
+</div>
+
+<div class="wrap">
+  <div class="heart">💌</div>
+  <h1>Our Connections</h1>
+  <p class="subtitle">FIND FOUR GROUPS OF FOUR — MADE BY JAYCEE!</p>
+  <p class="subtitle">VERSION 2</p>
+
+  <div id="solved"></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="mistakes">
+    MISTAKES REMAINING
+    <span class="dots" id="dots"></span>
+  </div>
+
+  <div class="message" id="message"></div>
+
+  <div class="controls">
+    <button class="ctrl" id="shuffleBtn">SHUFFLE</button>
+    <button class="ctrl" id="deselectBtn">DESELECT ALL</button>
+    <button class="ctrl primary" id="submitBtn">SUBMIT</button>
+  </div>
+
+  <div class="end-screen" id="endScreen"></div>
+</div>
+
+<script>
+  const CATEGORIES = [
+    { name: "UR STINKY SMELLS", color: "yellow", words: ["FART","BURP","POOP","PEE"] },
+    { name: "VERY SMALL OR TINY", color: "green", words: ["JUST A LIL BIT","TEENSY","WEE","BITSY"] },
+    { name: "PLACES TO CRY", color: "blue", words: ["IN DA CLUB","BATHROOM","BED","SHOWER"] },
+    { name: "SOUNDS LIKE NETFLIX SHOWS WE WATCH", color: "purple", words: ["BRITA","PATSY","QUEEF","DISCO INFERNO"] },
+  ];
+
+  const START_ORDER = [
+    "PEE","WEE","DISCO INFERNO","BITSY",
+    "BRITA","SHOWER","PATSY","TEENSY",
+    "FART","IN DA CLUB","BATHROOM","POOP",
+    "QUEEF","BURP","BED","JUST A LIL BIT"
+  ];
+
+  const MAX_MISTAKES = 4;
+  const SOLVE_MESSAGES = ['HELL YEAAA', 'WAHOOO', 'YIPPEE', 'UR GENIUS'];
+
+  function wordToCategory(word){
+    return CATEGORIES.find(c => c.words.includes(word));
+  }
+
+  let tiles = START_ORDER.slice();
+  let selected = [];
+  let solvedGroups = [];
+  let mistakesUsed = 0;
+  let gameOver = false;
+
+  const gridEl = document.getElementById('grid');
+  const solvedEl = document.getElementById('solved');
+  const dotsEl = document.getElementById('dots');
+  const messageEl = document.getElementById('message');
+  const endScreenEl = document.getElementById('endScreen');
+  const submitBtn = document.getElementById('submitBtn');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const deselectBtn = document.getElementById('deselectBtn');
+
+  function renderDots(){
+    dotsEl.innerHTML = '';
+    for(let i=0;i<MAX_MISTAKES;i++){
+      const d = document.createElement('span');
+      d.className = 'dot' + (i < mistakesUsed ? ' used' : '');
+      dotsEl.appendChild(d);
+    }
+  }
+
+  function renderSolved(){
+    solvedEl.innerHTML = '';
+    solvedGroups.forEach(cat => {
+      const row = document.createElement('div');
+      row.className = 'solved-row';
+      row.style.background = `var(--${cat.color})`;
+      row.innerHTML = `<div class="cat-name">${cat.name}</div><div class="cat-words">${cat.words.join(', ')}</div>`;
+      solvedEl.appendChild(row);
+    });
+  }
+
+  function renderGrid(){
+    gridEl.innerHTML = '';
+    tiles.forEach(word => {
+      const btn = document.createElement('button');
+      btn.className = 'tile' + (selected.includes(word) ? ' selected' : '');
+      btn.textContent = word;
+      btn.disabled = gameOver;
+      btn.addEventListener('click', () => onTileClick(word));
+      gridEl.appendChild(btn);
+    });
+  }
+
+  function onTileClick(word){
+    if(gameOver) return;
+    if(selected.includes(word)){
+      selected = selected.filter(w => w !== word);
+    } else {
+      if(selected.length >= 4) return;
+      selected.push(word);
+    }
+    renderGrid();
+    submitBtn.disabled = selected.length !== 4;
+  }
+
+  function shuffle(){
+    for(let i = tiles.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i+1));
+      [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+    }
+    renderGrid();
+  }
+
+  function deselectAll(){
+    selected = [];
+    renderGrid();
+    submitBtn.disabled = true;
+  }
+
+  function showMessage(text, ms=6400){
+    messageEl.textContent = text;
+    if(ms) setTimeout(() => { if(messageEl.textContent === text) messageEl.textContent = ''; }, ms);
+  }
+
+  function shakeSelected(){
+    const buttons = [...gridEl.children];
+    buttons.forEach((btn, i) => {
+      if(selected.includes(tiles[i])){
+        btn.classList.add('shake');
+        setTimeout(() => btn.classList.remove('shake'), 400);
+      }
+    });
+  }
+
+  function submit(){
+    if(gameOver || selected.length !== 4) return;
+
+    const cats = selected.map(wordToCategory);
+    const firstCat = cats[0];
+    const allSame = cats.every(c => c === firstCat);
+
+    if(allSame){
+      solvedGroups.push(firstCat);
+      tiles = tiles.filter(w => !selected.includes(w));
+      selected = [];
+      renderSolved();
+      renderGrid();
+      submitBtn.disabled = true;
+      showMessage(SOLVE_MESSAGES[solvedGroups.length - 1]);
+      if(tiles.length === 0){
+        endGame(true);
+      }
+      return;
+    }
+
+    const counts = {};
+    cats.forEach(c => { counts[c.name] = (counts[c.name] || 0) + 1; });
+    const oneAway = Object.values(counts).some(n => n === 3);
+
+    mistakesUsed++;
+    renderDots();
+    shakeSelected();
+
+    if(oneAway){
+      showMessage('ONE AWAY...');
+    } else {
+      showMessage('NOT QUITE!');
+    }
+
+    if(mistakesUsed >= MAX_MISTAKES){
+      endGame(false);
+    }
+  }
+
+  function endGame(won){
+    gameOver = true;
+    submitBtn.disabled = true;
+    shuffleBtn.disabled = true;
+    deselectBtn.disabled = true;
+
+    endScreenEl.classList.add('show');
+    if(won){
+      endScreenEl.innerHTML = `YAYAYAY U DID IT :D<div class="end-note">${mistakesUsed} mistake${mistakesUsed === 1 ? '' : 's'}</div>
+        <div class="end-actions"><button class="ctrl" id="startOverBtn">START OVER</button></div>`;
+    } else {
+      endScreenEl.innerHTML = `omg try again and think harder pls &gt;:(
+        <div class="end-actions">
+          <button class="ctrl" id="startOverBtn">START OVER</button>
+          <button class="ctrl" id="revealBtn">REVEAL ANSWERS</button>
+        </div>`;
+    }
+
+    document.getElementById('startOverBtn').addEventListener('click', resetGame);
+    const revealBtn = document.getElementById('revealBtn');
+    if(revealBtn) revealBtn.addEventListener('click', revealAnswers);
+  }
+
+  function revealAnswers(){
+    const remaining = CATEGORIES.filter(c => !solvedGroups.includes(c));
+    solvedGroups = [...solvedGroups, ...remaining];
+    tiles = [];
+    renderSolved();
+    renderGrid();
+    endScreenEl.innerHTML = `omg try again and think harder pls &gt;:(
+      <div class="end-actions"><button class="ctrl" id="startOverBtn">START OVER</button></div>`;
+    document.getElementById('startOverBtn').addEventListener('click', resetGame);
+  }
+
+  function resetGame(){
+    tiles = START_ORDER.slice();
+    selected = [];
+    solvedGroups = [];
+    mistakesUsed = 0;
+    gameOver = false;
+
+    renderDots();
+    renderSolved();
+    renderGrid();
+    messageEl.textContent = '';
+    endScreenEl.classList.remove('show');
+    endScreenEl.innerHTML = '';
+    submitBtn.disabled = true;
+    shuffleBtn.disabled = false;
+    deselectBtn.disabled = false;
+  }
+
+  shuffleBtn.addEventListener('click', shuffle);
+  deselectBtn.addEventListener('click', deselectAll);
+  submitBtn.addEventListener('click', submit);
+  submitBtn.disabled = true;
+
+  renderDots();
+  renderGrid();
+</script>
+
+</body>
+</html>

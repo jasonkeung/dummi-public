@@ -1,0 +1,398 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Site from '@/App';
+import MediaApp from '../App';
+
+const { auth, supabase } = vi.hoisted(() => ({
+  auth: { signInWithGoogle: vi.fn(), signOut: vi.fn() },
+  supabase: { auth: { onAuthStateChange: vi.fn(), setSession: vi.fn() } },
+}));
+
+vi.mock('@/contexts/SupabaseContext', () => ({
+  SupabaseProvider: ({ children }) => children,
+  useSupabase: () => ({ supabase, auth }),
+}));
+vi.mock('@/index.css', () => ({}));
+
+const owner = { access_token: 'synthetic-owner', user: { id: 'owner' } };
+const device = { id: 'pocket', name: 'DJI Pocket', auto_clear_verified: false };
+const storage = 'https://media.example.test';
+const video = {
+  id: 'clip', filename: 'Coast.mp4', media_type: 'video', device_id: device.id,
+  captured_at: '2026-11-22T12:00:00Z',
+  metadata: { duration_sec: 83, width: 3840, height: 2160, location_label: 'Point Reyes' },
+  derivatives: {
+    thumbnail: { status: 'ready', url: `${storage}/coast.jpg` },
+    proxy: { status: 'ready', url: `${storage}/coast-proxy.mp4` },
+  },
+};
+const photo = {
+  id: 'photo', filename: 'Dunes.jpg', media_type: 'image', captured_at: '2026-11-18T15:00:00Z',
+  derivatives: { thumbnail: { status: 'processing', url: null } },
+};
+const backingUp = {
+  connectionId: 'mount-1', name: 'DJI Pocket', state: 'backing-up', completedItems: 14, totalItems: 38,
+  completedBytes: 12.4e9, totalBytes: 41.2e9, etaSeconds: 480, verifiedBytes: 12.4e9,
+};
+const fetchMock = vi.fn();
+const observers = [];
+
+class CatalogObserver {
+  constructor(callback, options) {
+    this.callback = callback;
+    this.options = options;
+    this.disconnect = vi.fn();
+    observers.push(this);
+  }
+
+  observe(target) { this.target = target; }
+  emit(isIntersecting = true) { this.callback([{ target: this.target, isIntersecting }]); }
+}
+
+function catalogCalls() {
+  return fetchMock.mock.calls.filter(([url]) => new URL(url).pathname.endsWith('/assets'));
+}
+
+function reply(body, status = 200) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body };
+}
+
+function session(value) {
+  act(() => supabase.auth.onAuthStateChange.mock.lastCall[0]('INITIAL_SESSION', value));
+}
+
+function endpoints(handle = () => undefined) {
+  fetchMock.mockImplementation(async (url, options) => {
+    const request = new URL(url);
+    const route = request.pathname.replace('/api/media', '');
+    const override = handle(route, request.searchParams, options);
+    if (override) return override;
+    if (route === '/devices') return reply({ devices: [device] });
+    if (route === '/assets') return reply({
+      assets: request.searchParams.has('media_type')
+        ? [video, photo].filter((entry) => entry.media_type === request.searchParams.get('media_type'))
+        : [video, photo, { id: 'audio', media_type: 'audio', filename: 'Memo.wav' }],
+      next_offset: null,
+    });
+    if (route === '/assets/clip') return reply(video);
+    if (route === '/assets/photo') return reply(photo);
+    if (route === '/assets/photo/url') return reply({ url: `${storage}/original.jpg` });
+    if (route === '/assets/clip/url') return reply({ url: `${storage}/original.mp4` });
+    if (route === '/tokens') return reply({ tokens: [] });
+    throw new Error(`Unexpected request: ${route}`);
+  });
+}
+
+async function start() {
+  render(<MediaApp />);
+  session(owner);
+  await screen.findByRole('button', { name: /Coast.mp4/ });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  observers.length = 0;
+  vi.stubEnv('VITE_API_URL', 'http://127.0.0.1:8000');
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('IntersectionObserver', CatalogObserver);
+  vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => false });
+  // jsdom hides popover elements but does not implement the browser's top layer.
+  const style = document.createElement('style');
+  style.id = 'test-popovers';
+  style.textContent = '[popover][data-open] { display: block; }';
+  document.head.append(style);
+  supabase.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+  auth.signInWithGoogle.mockResolvedValue(undefined);
+  supabase.auth.setSession.mockResolvedValue({ error: null });
+  endpoints();
+});
+
+afterEach(() => {
+  cleanup();
+  document.getElementById('test-popovers')?.remove();
+  window.history.replaceState(null, '', '/');
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('Media', () => {
+  it('offers sign-in on the Media route and keeps the return URL on that route', async () => {
+    window.history.replaceState(null, '', '/media?not-a-redirect=yes');
+    const user = userEvent.setup();
+    render(<Site />);
+    await waitFor(() => expect(supabase.auth.onAuthStateChange).toHaveBeenCalled());
+    session(null);
+
+    expect(screen.getByRole('heading', { name: 'Media' })).toBeInTheDocument();
+    expect(document.title).toBe('Media');
+    expect(document.head.querySelector('link[rel="manifest"]')).toHaveAttribute('href', '/assets/manifest-media.json');
+    await user.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+    expect(auth.signInWithGoogle).toHaveBeenCalledWith(`${window.location.origin}/media`);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('uses the native sign-in result rather than opening OAuth in the WebView', async () => {
+    const handoff = { access_token: 'synthetic-access', refresh_token: 'synthetic-refresh' };
+    const bridge = { signInWithGoogle: vi.fn().mockResolvedValue(handoff) };
+    vi.stubGlobal('dummiMacBridge', bridge);
+    render(<MediaApp />);
+    session(null);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+    expect(bridge.signInWithGoogle).toHaveBeenCalledOnce();
+    expect(supabase.auth.setSession).toHaveBeenCalledWith(handoff);
+    expect(auth.signInWithGoogle).not.toHaveBeenCalled();
+  });
+
+  it('does not open the library or contact the Mac bridge for a rejected account', async () => {
+    const bridge = { getStatus: vi.fn() };
+    vi.stubGlobal('dummiMacBridge', bridge);
+    endpoints((route) => route === '/devices' && reply({}, 403));
+    render(<MediaApp />);
+    session(owner);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This Google account does not have access');
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(bridge.getStatus).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+  });
+
+  it('groups newest first, displays lazy thumbnails and location, and filters by type', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<MediaApp />);
+    session(owner);
+    await screen.findByText('Point Reyes');
+
+    const dayRegions = screen.getAllByRole('region');
+    expect(within(dayRegions[0]).getByRole('heading')).toHaveTextContent('November 22, 2026');
+    expect(within(dayRegions[0]).getByText('1:23')).toBeVisible();
+    expect(within(dayRegions[1]).getByText('Processing preview…')).toBeVisible();
+    expect(container.querySelector('img')).toHaveAttribute('loading', 'lazy');
+    expect(screen.queryByText('Memo.wav')).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/api\/media\/assets\?/), expect.objectContaining({
+      credentials: 'omit', headers: { Authorization: 'Bearer synthetic-owner' },
+    }));
+
+    await user.click(screen.getByRole('button', { name: 'Photos' }));
+    expect(await screen.findByText('Dunes.jpg')).toBeVisible();
+    expect(screen.queryByText('Coast.mp4')).not.toBeInTheDocument();
+    expect(fetchMock.mock.lastCall[0]).toContain('media_type=image');
+  });
+
+  it('preloads one page at a time from a viewport sentinel and stops at the end', async () => {
+    let finish;
+    endpoints((route, query) => route === '/assets' && (query.get('offset') === '0'
+      ? reply({ assets: [video], next_offset: 50 })
+      : new Promise((resolve) => { finish = resolve; })));
+    await start();
+    const [observer] = observers;
+    expect(observer.options).toEqual({ rootMargin: '0px 0px 600px 0px' });
+    expect(observer.target).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+    act(() => observer.emit(false));
+    expect(catalogCalls()).toHaveLength(1);
+    act(() => { observer.emit(); observer.emit(); });
+    expect(await screen.findByText('Loading more items…')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('Coast.mp4')).toBeVisible();
+    expect(catalogCalls()).toHaveLength(2);
+    expect(observer.disconnect).toHaveBeenCalledOnce();
+    await act(async () => finish(reply({ assets: [video, photo], next_offset: null })));
+    expect(await screen.findByText('Dunes.jpg')).toBeVisible();
+    expect(screen.getAllByText('Coast.mp4')).toHaveLength(1);
+    expect(screen.getByText('End of library')).toBeVisible();
+    act(() => observer.emit());
+    expect(catalogCalls()).toHaveLength(2);
+    expect(observers).toHaveLength(1);
+  });
+
+  it('continues through a page without supported assets and stops on a non-advancing offset', async () => {
+    endpoints((route, query) => route === '/assets' && (query.get('offset') === '0'
+      ? reply({ assets: [{ id: 'audio', media_type: 'audio' }], next_offset: 50 })
+      : reply({ assets: [photo], next_offset: 50 })));
+    render(<MediaApp />);
+    session(owner);
+    await waitFor(() => expect(observers).toHaveLength(1));
+    expect(screen.queryByText('Your library is empty')).not.toBeInTheDocument();
+    act(() => observers[0].emit());
+    expect(await screen.findByText('Dunes.jpg')).toBeVisible();
+    expect(screen.getByText('End of library')).toBeVisible();
+    expect(observers).toHaveLength(1);
+  });
+
+  it('pauses on a failed filtered page and retries only that offset', async () => {
+    let firstFailure = true;
+    endpoints((route, query) => {
+      if (route !== '/assets' || query.get('media_type') !== 'image') return;
+      if (query.get('offset') === '0') return reply({ assets: [photo], next_offset: 50 });
+      if (firstFailure) { firstFailure = false; return reply({}, 500); }
+      return reply({ assets: [{ ...photo, id: 'ridge', filename: 'Ridge.jpg' }], next_offset: null });
+    });
+    await start();
+    await userEvent.click(screen.getByRole('button', { name: 'Photos' }));
+    await screen.findByText('Dunes.jpg');
+    const [observer] = observers;
+    act(() => observer.emit());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load more items.');
+    act(() => observer.emit());
+    expect(catalogCalls()).toHaveLength(3);
+    expect(screen.getByText('Dunes.jpg')).toBeVisible();
+    expect(screen.queryByText('End of library')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Ridge.jpg')).toBeVisible();
+    expect(catalogCalls().slice(1).map(([url]) => new URL(url).search)).toEqual([
+      '?limit=50&offset=0&media_type=image',
+      '?limit=50&offset=50&media_type=image',
+      '?limit=50&offset=50&media_type=image',
+    ]);
+  });
+
+  it('aborts an outdated next page when changing filters and ignores its late response', async () => {
+    let finish;
+    let staleSignal;
+    endpoints((route, query, options) => {
+      if (route !== '/assets') return;
+      if (query.get('media_type') === 'image') return reply({ assets: [], next_offset: null });
+      if (query.get('offset') === '0') return reply({ assets: [video], next_offset: 50 });
+      staleSignal = options.signal;
+      return new Promise((resolve) => { finish = resolve; });
+    });
+    await start();
+    const [observer] = observers;
+    act(() => observer.emit());
+    await screen.findByText('Loading more items…');
+    await userEvent.click(screen.getByRole('button', { name: 'Photos' }));
+    expect(await screen.findByRole('heading', { name: 'No photos yet' })).toBeVisible();
+    expect(staleSignal.aborted).toBe(true);
+    await act(async () => finish(reply({ assets: [photo], next_offset: 100 })));
+    act(() => observer.emit());
+    expect(screen.queryByText('Dunes.jpg')).not.toBeInTheDocument();
+    expect(catalogCalls()).toHaveLength(3);
+  });
+
+  it('renews an expired lazy thumbnail once without replacing the catalog page', async () => {
+    const renewed = `${storage}/renewed-coast.jpg`;
+    endpoints((route, query) => route === '/assets/clip/url' && query.get('kind') === 'thumbnail' && reply({ url: renewed }));
+    await start();
+    const tile = screen.getByRole('button', { name: /Coast.mp4/ });
+    fireEvent.error(tile.querySelector('img'));
+    await waitFor(() => expect(tile.querySelector('img')).toHaveAttribute('src', renewed));
+    fireEvent.error(tile.querySelector('img'));
+    expect(within(tile).getByText('Preview unavailable')).toBeVisible();
+    expect(fetchMock.mock.calls.filter(([url]) => url.includes('/assets/clip/url')).length).toBe(1);
+    expect(screen.getByText('Dunes.jpg')).toBeVisible();
+  });
+
+  it('keeps the current player and seek position when the owner JWT refreshes', async () => {
+    endpoints((route, _query, options) => route === '/assets/clip' && options.headers.Authorization === 'Bearer refreshed-owner' && reply({
+      ...video,
+      derivatives: { ...video.derivatives, proxy: { status: 'ready', url: `${storage}/resigned-proxy.mp4` } },
+    }));
+    await start();
+    await userEvent.click(screen.getByRole('button', { name: /Coast.mp4/ }));
+    const viewer = await screen.findByRole('dialog', { name: 'Coast.mp4' });
+    const player = await within(viewer).findByLabelText('Coast.mp4');
+    player.currentTime = 23;
+    await act(async () => {
+      supabase.auth.onAuthStateChange.mock.lastCall[0]('TOKEN_REFRESHED', { ...owner, access_token: 'refreshed-owner' });
+    });
+    expect(within(viewer).getByLabelText('Coast.mp4')).toBe(player);
+    expect(player.currentTime).toBe(23);
+  });
+
+  it('plays the proxy, downloads a freshly signed original, and navigates with the keyboard', async () => {
+    const user = userEvent.setup();
+    const downloaded = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { downloaded.push({ href: this.href, name: this.download }); });
+    await start();
+    const tile = screen.getByRole('button', { name: /Coast.mp4/ });
+    await user.click(tile);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Coast.mp4' });
+    expect(dialog.closest('.jk-design')).not.toBeNull();
+    const player = await within(dialog).findByLabelText('Coast.mp4');
+    expect(player).toHaveAttribute('src', `${storage}/coast-proxy.mp4`);
+    expect(player).toHaveAttribute('playsinline');
+    expect(player).toHaveAttribute('controls');
+    expect(within(dialog).getByText('3840 × 2160')).toBeVisible();
+    expect(within(dialog).getByText('DJI Pocket')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Download original' }));
+    await waitFor(() => expect(downloaded).toEqual([{ href: `${storage}/original.mp4`, name: 'Coast.mp4' }]));
+    expect(fetchMock.mock.lastCall[0]).toContain('kind=original&download=1');
+
+    fireEvent.keyDown(player, { key: 'ArrowRight' });
+    expect(dialog).toHaveAccessibleName('Coast.mp4');
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    expect(dialog).toHaveAccessibleName('Dunes.jpg');
+    const original = await within(dialog).findByRole('button', { name: 'Open original' });
+    expect(within(dialog).getByText('Processing preview…')).toBeVisible();
+    await user.click(original);
+    expect(await within(dialog).findByRole('img', { name: 'Dunes.jpg' })).toHaveAttribute('src', `${storage}/original.jpg`);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(tile).toHaveFocus();
+  });
+
+  it('shows progress and requires confirmation before clearing; readiness only follows native status', async () => {
+    const user = userEvent.setup();
+    let current = backingUp;
+    const bridge = {
+      getStatus: vi.fn(async () => current),
+      clearVerified: vi.fn(async () => { current = { ...current, verifiedBytes: 0 }; }),
+      prepareToUnplug: vi.fn(async () => { current = { ...current, state: 'ready' }; }),
+    };
+    vi.stubGlobal('dummiMacBridge', bridge);
+    await start();
+    const banner = screen.getByRole('region', { name: 'Connected camera' });
+    expect(within(banner).getByText('Backing up DJI Pocket')).toBeVisible();
+    expect(within(banner).getByText('14 of 38 items · 12.4 GB of 41.2 GB · ~8 min left')).toBeVisible();
+    const free = within(banner).getByRole('button', { name: 'Free up 12.4 GB on camera' });
+    await user.click(free);
+    expect(bridge.clearVerified).not.toHaveBeenCalled();
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(bridge.clearVerified).not.toHaveBeenCalled();
+    await user.click(free);
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Free up space' }));
+    expect(bridge.clearVerified).toHaveBeenCalledExactlyOnceWith('mount-1');
+    await waitFor(() => expect(free).not.toBeInTheDocument());
+    await user.click(within(banner).getByRole('button', { name: 'Prepare to unplug' }));
+    expect(await within(banner).findByText('DJI Pocket is ready to unplug')).toBeVisible();
+    expect(bridge.prepareToUnplug).toHaveBeenCalledExactlyOnceWith('mount-1');
+    expect(within(banner).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('persists the per-camera switch and shows a newly issued token only once', async () => {
+    const user = userEvent.setup();
+    const token = { id: 'mac-token', name: 'My Mac', scopes: ['ingest:write'] };
+    let issued = false;
+    endpoints((route, _query, request) => {
+      if (route === '/devices/pocket' && request.method === 'PATCH') return reply({ ...device, ...JSON.parse(request.body) });
+      if (route === '/tokens' && request.method === 'POST') {
+        expect(JSON.parse(request.body)).toEqual({ name: 'My Mac', scopes: ['ingest:write'] });
+        issued = true;
+        return reply({ ...token, token: 'dm_synthetic_example' }, 201);
+      }
+      if (route === '/tokens') return reply({ tokens: issued ? [token] : [] });
+      if (route === '/tokens/mac-token' && request.method === 'DELETE') return reply(null, 204);
+    });
+    await start();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const toggle = screen.getByRole('switch', { name: /Automatically free space/ });
+    expect(toggle).not.toBeChecked();
+    await user.click(screen.getByText(/Automatically free space/));
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/devices\/pocket$/), expect.objectContaining({
+      method: 'PATCH', body: '{"auto_clear_verified":true}',
+    }));
+
+    await user.type(await screen.findByRole('textbox', { name: 'Connection name' }), 'My Mac');
+    await user.click(screen.getByRole('button', { name: 'Create token' }));
+    expect(await screen.findByRole('textbox', { name: 'New token' })).toHaveValue('dm_synthetic_example');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByDisplayValue('dm_synthetic_example')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Revoke My Mac' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Revoke token' }));
+    expect(await screen.findByText('No connections yet.')).toBeVisible();
+  });
+});

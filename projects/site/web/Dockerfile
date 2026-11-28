@@ -15,6 +15,7 @@ ARG VITE_SUPABASE_ANON_KEY
 RUN npm run build
 
 FROM nginx:stable-alpine
+LABEL org.opencontainers.image.source="https://github.com/jasonkeung/jasonkeung"
 COPY projects/site/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/projects/site/web/dist/ /usr/share/nginx/html/
 

@@ -118,6 +118,20 @@ afterEach(() => {
 });
 
 describe('Media', () => {
+  it('signs in at the exact Drive host root and uses the root-scoped manifest', async () => {
+    window.history.replaceState(null, '', '/?not-a-redirect=yes');
+    const user = userEvent.setup();
+    render(<Site hostname="drive.jasonkeung.com" />);
+    await waitFor(() => expect(supabase.auth.onAuthStateChange).toHaveBeenCalled());
+    session(null);
+
+    expect(screen.getByRole('heading', { name: 'Media' })).toBeInTheDocument();
+    expect(document.head.querySelector('link[rel="manifest"]')).toHaveAttribute('href', '/assets/manifest-media-drive.json');
+    await user.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+    expect(auth.signInWithGoogle).toHaveBeenCalledWith(`${window.location.origin}/`);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('offers sign-in on the Media route and keeps the return URL on that route', async () => {
     window.history.replaceState(null, '', '/media?not-a-redirect=yes');
     const user = userEvent.setup();

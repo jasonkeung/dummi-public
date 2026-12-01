@@ -131,8 +131,7 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError
-                self.write(data)
-                self.reply(200, {})
+                self.reply(200, self.write(data) or {})
         except LookupError:
             self.reply(404, {"error": "Action not found"})
         except (ValueError, TypeError):
@@ -172,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
             case "/unplug":
                 engine.unplug(data["connectionId"])
             case "/clear":
-                engine.clear(data["connectionId"])
+                return engine.clear(data.get("connectionId"), data.get("requestId"))
             case "/import" if not self.server.validation:
                 engine.import_pairs(legacy_pairs())
             case _:

@@ -1,3 +1,4 @@
+import Darwin
 import DiskArbitration
 import Foundation
 import Security
@@ -9,6 +10,22 @@ struct MediaFailure: LocalizedError {
 }
 
 struct Camera: Decodable, Identifiable {
+    enum State: String, Decodable {
+        case unpaired, copying, clearing, paused, disconnected
+        case waitingForSpace = "waiting_for_space"
+        case preparingUnplug = "preparing_unplug"
+        case readyToUnplug = "ready_to_unplug"
+        case backedUp = "backed_up"
+
+        var bridgeState: String {
+            switch self {
+            case .preparingUnplug: return "preparing"
+            case .readyToUnplug: return "ready"
+            case .copying, .waitingForSpace: return "backing-up"
+            default: return "connected"
+            }
+        }
+    }
     var id: String { volume }
     let volume: String
     let name: String
@@ -16,6 +33,8 @@ struct Camera: Decodable, Identifiable {
     let cloudDevice: String?
     let autoFree: Bool
     let connectionId: String?
+    let cameraState: State
+    // Retain the older cloud-progress display while the camera is idle.
     let state: String
     let paused: Bool?
     let completedItems: Int?
@@ -28,23 +47,56 @@ struct Camera: Decodable, Identifiable {
     let notice: String?
 
     var bridgeStatus: [String: Any]? {
-        guard let connectionId, state != "disconnected" else { return nil }
-        var fields: [String: Any] = ["connectionId": connectionId, "name": name, "state": state]
+        guard let connectionId, cameraState != .disconnected else { return nil }
+        let bridgeState = cameraState == .backedUp && state == "backing-up"
+            ? state : cameraState.bridgeState
+        var fields: [String: Any] = ["connectionId": connectionId, "name": name, "state": bridgeState]
         fields["completedItems"] = completedItems
         fields["totalItems"] = totalItems
         fields["completedBytes"] = completedBytes
         fields["totalBytes"] = totalBytes
         fields["etaSeconds"] = etaSeconds
-        fields["verifiedBytes"] = verifiedBytes
+        fields["verifiedBytes"] = autoFree || cameraState == .clearing || cameraState == .paused ? 0 : verifiedBytes
         return fields
     }
 }
 
 struct DaemonStatus: Decodable {
+    enum UploadState: String, Decodable {
+        case idle, uploading, retrying
+        case needsConnection = "needs_connection"
+    }
     let devices: [Camera]
     let diagnostics: [String]
-    let uploadWaiting: Bool?
+    let cloudUploadState: UploadState
     let cloudConnected: Bool
+    let backgroundUploads: BackgroundUploads?
+    let clearOperations: [ClearOperation]?
+}
+
+struct ClearOperation: Decodable, Identifiable {
+    enum State: String, Decodable { case running, completed, stopped, attention }
+    let id: String
+    let connectionId: String
+    let volume: String
+    let cameraName: String
+    let state: State
+    let targetItems: Int
+    let targetBytes: Int64
+    let processedItems: Int
+    let processedBytes: Int64
+    let removedItems: Int
+    let removedBytes: Int64
+    let skippedItems: Int
+    let skippedBytes: Int64
+}
+
+struct BackgroundUploads: Decodable {
+    let pendingItems: Int
+    let pendingBytes: Int64
+    let verifiedItems: Int
+    let verifiedBytes: Int64
+    let pendingItemsForCurrentConnection: Int
 }
 
 struct DriveDevice: Decodable, Identifiable {
@@ -57,9 +109,13 @@ struct ConnectionSettings: Codable {
     let cap: Int64
     let library: String
 
-    static let defaults = ConnectionSettings(
-        url: "http://127.0.0.1:8000", cap: 100_000_000_000, library: WebOrigin.trusted.description + "/media"
-    )
+    static let defaults: ConnectionSettings = {
+        let api = (Bundle.main.object(forInfoDictionaryKey: "DummiAPIOrigin") as? String)
+            .flatMap { try? WebOrigin.api($0) }
+        return ConnectionSettings(
+            url: api?.description ?? "", cap: 100_000_000_000, library: WebOrigin.trusted.defaultLibraryURL
+        )
+    }()
 }
 
 enum TokenStore {
@@ -166,17 +222,43 @@ actor DaemonClient {
         process.standardError = FileHandle.nullDevice
         try process.run()
         do {
-            let read = output.fileHandleForReading
-            guard let data = try read.read(upToCount: 4096), data.count < 4096 else {
-                throw MediaFailure("The camera service could not start.")
-            }
-            hello = try JSONDecoder().decode(Hello.self, from: data)
+            hello = try Self.readHello(from: output.fileHandleForReading)
         } catch {
             try? input.fileHandleForWriting.close()
             throw MediaFailure("The camera service could not start.")
         }
         self.process = process
         self.input = input
+    }
+
+    private static func readHello(from handle: FileHandle) throws -> Hello {
+        let limit = 4096
+        let deadline = DispatchTime.now().uptimeNanoseconds + 15_000_000_000
+        let failure = MediaFailure("The camera service could not start.")
+        var data = Data()
+        var chunk = [UInt8](repeating: 0, count: 512)
+        var input = pollfd(fd: handle.fileDescriptor, events: Int16(POLLIN), revents: 0)
+        // Foundation's FileHandle read(upToCount:) may wait for the full
+        // requested size or EOF. The daemon writes one line and keeps running.
+        while data.count < limit {
+            let now = DispatchTime.now().uptimeNanoseconds
+            guard now < deadline else { throw failure }
+            let milliseconds = Int32((deadline - now + 999_999) / 1_000_000)
+            let ready = Darwin.poll(&input, 1, milliseconds)
+            if ready < 0 && errno == EINTR { continue }
+            guard ready > 0 else { throw failure }
+            let count = chunk.withUnsafeMutableBytes { bytes in
+                Darwin.read(input.fd, bytes.baseAddress, min(bytes.count, limit - data.count))
+            }
+            if count < 0 && errno == EINTR { continue }
+            guard count > 0 else { throw failure }
+            if let newline = chunk.prefix(count).firstIndex(of: 0x0A) {
+                data.append(contentsOf: chunk.prefix(newline))
+                return try JSONDecoder().decode(Hello.self, from: data)
+            }
+            data.append(contentsOf: chunk.prefix(count))
+        }
+        throw failure
     }
 
     func close() { try? input.fileHandleForWriting.close() }
@@ -209,7 +291,7 @@ final class MountNotifications {
         self.session = session
         self.changed = changed
         let context = Unmanaged.passUnretained(self).toOpaque()
-        DASessionScheduleWithRunLoop(session, CFRunLoopGetMain(), kCFRunLoopDefaultMode)
+        DASessionScheduleWithRunLoop(session, CFRunLoopGetMain(), RunLoop.Mode.default.rawValue as CFString)
         DARegisterDiskAppearedCallback(session, nil, Self.appeared, context)
         DARegisterDiskDisappearedCallback(session, nil, Self.disappeared, context)
     }
@@ -226,6 +308,6 @@ final class MountNotifications {
     }
 
     deinit {
-        DASessionUnscheduleFromRunLoop(session, CFRunLoopGetMain(), kCFRunLoopDefaultMode)
+        DASessionUnscheduleFromRunLoop(session, CFRunLoopGetMain(), RunLoop.Mode.default.rawValue as CFString)
     }
 }

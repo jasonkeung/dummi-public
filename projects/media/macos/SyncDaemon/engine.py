@@ -173,11 +173,14 @@ class Connection:
     id: str = field(default_factory=lambda: str(uuid4()))
     paused: Event = field(default_factory=Event)
     io: Lock = field(default_factory=Lock)
-    clearing: Lock = field(default_factory=Lock)
+    clear_requests: dict = field(default_factory=dict)
+    manual_clear_targets: set = field(default_factory=set)
     items: list = field(default_factory=list)
     state: str = "connected"
     mounted: bool = True
     notice: str | None = None
+    scanned: bool = False
+    waiting_for_space: bool = False
     started: float = field(default_factory=time.monotonic)
     initial_bytes: int | None = None
 
@@ -203,6 +206,7 @@ class Engine:
         self.rescan = Event()
         self.wake_upload = Event()
         self.connections = {}
+        self.clear_operations = {}
         self.mount_generation = 0
         self.diagnostics = deque(maxlen=50)
         self.cloud = CloudSettings(DEFAULT_ORIGIN, None)
@@ -245,6 +249,7 @@ class Engine:
             self.cloud = CloudSettings(origin, client)
             self.cap = cap
             self.retry_at.clear()
+            self.upload_error = False
         self.rescan.set()
         self.wake_upload.set()
 
@@ -382,7 +387,10 @@ class Engine:
             rows = self.store.rows(pair)
             with self.state:
                 c.items = items
+                c.scanned = True
                 c.notice = None
+                if not any(item.supported and item not in rows for item in items):
+                    c.waiting_for_space = False
                 if c.initial_bytes is None and any(item.supported for item in items):
                     c.initial_bytes = sum(
                         item.size
@@ -405,6 +413,7 @@ class Engine:
                     self.staging.copy(self.cap, self.source, c.volume, pair, item)
                 except StagingFull:
                     with self.state:
+                        c.waiting_for_space = True
                         c.notice = "Backup is waiting for space on this Mac."
                     break
                 except OSError:
@@ -412,6 +421,8 @@ class Engine:
                         "A camera item could not be copied. It was left on the camera."
                     )
                     continue
+                with self.state:
+                    c.waiting_for_space = False
             self.wake_upload.set()
 
     def _recover_deletes(self, connection, items):
@@ -455,6 +466,7 @@ class Engine:
                 self.log("A damaged item was left on the camera.")
             except (OSError, CloudError, subprocess.SubprocessError):
                 self.retry_at[row["id"]] = time.monotonic() + 30
+                self.upload_error = True
                 self.log("A backup could not finish. Dummi Media will try again.")
         self.upload_error = bool(self.retry_at)
 
@@ -495,107 +507,241 @@ class Engine:
             c.state = "ready"
         self.rescan.set()
 
-    def clear(self, connection_id):
-        connection = self._connection(connection_id)
-        if connection.paused.is_set() or not self._active_pair(
-            self._pair(connection), self.cloud
+    def clear(self, connection_id, request_id):
+        if not isinstance(connection_id, str) or not isinstance(request_id, str):
+            raise ValueError("A camera connection and clear request are required")
+        request_id = str(UUID(request_id))
+        with self.state:
+            connection = next(
+                (c for c in self.connections.values() if c.id == connection_id), None
+            )
+            if connection is None:
+                raise ValueError("The camera connection changed")
+            acknowledgment, work = self._reserve_clear(connection, True, request_id)
+        if work is not None:
+            self._launch_clear(work)
+        return acknowledgment
+
+    def _reserve_clear(self, c, manual, request_id=None):
+        """Called with self.state held; capture precisely the eligible rows now."""
+        if request_id is not None and request_id in c.clear_requests:
+            return c.clear_requests[request_id].copy(), None
+        if request_id is not None and len(c.clear_requests) >= 256:
+            raise ValueError("Reconnect the camera before starting another clear")
+        active = self.clear_operations.get(c.volume.uuid)
+        if active is not None and active["state"] == "running":
+            if request_id is not None:
+                c.clear_requests[request_id] = active
+            return active.copy(), None
+        pair, cloud = self._pair(c), self.cloud
+        if (
+            self.connections.get(c.volume.uuid) is not c
+            or self.stop.is_set()
+            or not c.mounted
+            or c.paused.is_set()
+            or not self._active_pair(pair, cloud)
+            or bool(pair["auto_free"]) == manual
         ):
-            raise ValueError("The camera is not ready to free space")
-        self._start_clear(connection, manual=True)
+            if request_id is not None:
+                raise ValueError("The camera is not ready to free space")
+            return None, None
+        rows = self.store.rows(pair)
+        ignored = (
+            c.manual_clear_targets
+            | {row["id"] for row in self.store.pending_deletes(c.volume.uuid)}
+            if not manual else ()
+        )
+        targets = [
+            (item, rows[item])
+            for item in c.items
+            if (
+                item.supported
+                and item in rows
+                and rows[item]["state"] == "verified"
+                and rows[item]["id"] not in ignored
+            )
+        ]
+        if not targets and request_id is None:
+            return None, None
+        if manual:
+            c.manual_clear_targets.update(row["id"] for _, row in targets)
+        operation = {
+            "id": str(uuid4()),
+            "connectionId": c.id,
+            "volume": c.volume.uuid,
+            "cameraName": c.volume.name,
+            "state": "running" if targets else "completed",
+            "targetItems": len(targets),
+            "targetBytes": sum(item.size for item, _ in targets),
+            "processedItems": 0,
+            "processedBytes": 0,
+            "removedItems": 0,
+            "removedBytes": 0,
+            "skippedItems": 0,
+            "skippedBytes": 0,
+        }
+        self.clear_operations[c.volume.uuid] = operation
+        if request_id is not None:
+            c.clear_requests[request_id] = operation
+        work = (c, pair, cloud, targets, operation) if targets else None
+        return operation.copy(), work
 
     def _start_clear(self, connection, *, manual):
-        if not connection.paused.is_set() and connection.clearing.acquire(
-            blocking=False
-        ):
-            Thread(
-                target=self._clear_thread, args=(connection, manual), daemon=True
-            ).start()
+        with self.state:
+            _, work = self._reserve_clear(connection, manual)
+        if work is not None:
+            self._launch_clear(work)
 
-    def _clear_thread(self, connection, manual):
+    def _launch_clear(self, work):
         try:
-            self.clear_verified(connection, manual=manual)
+            Thread(target=self._run_clear, args=work, daemon=True).start()
+        except RuntimeError:
+            with self.state:
+                work[-1]["state"] = "attention"
+
+    def clear_verified(self, c, *, manual):
+        with self.state:
+            _, work = self._reserve_clear(c, manual)
+        if work is not None:
+            self._run_clear(*work)
+
+    def _run_clear(self, c, pair, cloud, targets, operation):
+        def cancelled():
+            return (
+                self.stop.is_set()
+                or c.paused.is_set()
+                or not c.mounted
+                or self.cloud is not cloud
+            )
+
+        def record(item, outcome):
+            with self.state:
+                operation["processedItems"] += 1
+                operation["processedBytes"] += item.size
+                operation[outcome + "Items"] += 1
+                operation[outcome + "Bytes"] += item.size
+                if outcome == "removed":
+                    c.items = [entry for entry in c.items if entry != item]
+
+        final = "attention"  # Unexpected worker failure must not leave it running.
+        try:
+            for item, row in targets:
+                if cancelled() or self._pair(c) != pair:
+                    final = "stopped"
+                    break
+                if not c.io.acquire(timeout=1):
+                    if cancelled():
+                        final = "stopped"
+                        break
+                    record(item, "skipped")
+                    continue
+                try:
+                    if cancelled() or self._pair(c) != pair:
+                        final = "stopped"
+                        break
+                    with self.source.prepare_delete(
+                        c.volume, item, row["sha256"], cancelled
+                    ) as unlink:
+                        if cancelled() or self._pair(c) != pair:
+                            final = "stopped"
+                            break
+                        checked = time.monotonic()
+                        cloud.client.verify(row)
+
+                        def check_freshness():
+                            if cancelled() or time.monotonic() - checked > HEAD_MAX_AGE:
+                                raise SourceChanged("Clear authorization changed or expired")
+
+                        @contextmanager
+                        def authorized():
+                            with self.state:
+                                if self._pair(c) != pair:
+                                    raise SourceChanged("Clear authorization changed")
+                                check_freshness()
+                                yield check_freshness
+
+                        check_freshness()
+                        transaction = self.store.pending(row["id"])
+                        cleanup_previews = unlink(authorized)
+                        record(item, "removed")
+                    self.store.finish_delete(transaction, "deleted")
+                    if cleanup_previews is not None and not cleanup_previews():
+                        self.log("A DJI preview could not be removed. The video was already cleared.")
+                except CloudError:
+                    if cancelled() or self._pair(c) != pair:
+                        final = "stopped"
+                        break
+                    record(item, "skipped")
+                    self.log("Could not recheck a backup. The item was left on the camera.")
+                except (FileNotFoundError, SourceChanged, subprocess.SubprocessError):
+                    if cancelled() or self._pair(c) != pair:
+                        final = "stopped"
+                        break
+                    record(item, "skipped")
+                    self.log("A camera item could not be reverified. It was not cleared.")
+                finally:
+                    c.io.release()
+            else:
+                final = "attention" if operation["skippedItems"] else "completed"
         except (OSError, sqlite3.Error):
             self.log("Could not free space. Unchecked items were left on the camera.")
         finally:
-            connection.clearing.release()
-
-    def clear_verified(self, c, *, manual):
-        pair = self._pair(c)
-        cloud = self.cloud
-        if not self._active_pair(pair, cloud) or (not manual and not pair["auto_free"]):
-            return
-        rows = self.store.rows(pair)
-        with self.state:
-            items = c.items.copy()
-        for item in items:
-            if self.stop.is_set() or c.paused.is_set():
-                return
-            row = rows.get(item)
-            if not item.supported or not row or row["state"] != "verified":
-                continue
-            checked = time.monotonic()
-            try:
-                cloud.client.verify(row)
-            except CloudError:
-                self.log("Could not recheck a backup. The item was left on the camera.")
-                continue
-
-            def changed(checked=checked):
-                return (
-                    self.stop.is_set()
-                    or c.paused.is_set()
-                    or self.cloud is not cloud
-                    or self._pair(c) != pair
-                    or time.monotonic() - checked > HEAD_MAX_AGE
-                )
-
-            @contextmanager
-            def authorized():
-                with self.state:
-                    if changed():
-                        raise SourceChanged("Clear authorization changed")
-                    yield
-
-            if not c.io.acquire(timeout=1):
-                if manual and not c.paused.is_set():
-                    with self.state:
-                        c.notice = "The camera is busy backing up. Free up space again when it finishes."
-                continue
-            try:
-                if changed():
-                    return
-                transaction = self.store.pending(row["id"])
-                try:
-                    self.source.delete_verified(c.volume, item, authorized)
-                except (FileNotFoundError, SourceChanged, subprocess.SubprocessError):
-                    self.log("A camera item changed. It was not cleared.")
-                    continue
-                self.store.finish_delete(transaction, "deleted")
-                with self.state:
-                    c.items = [entry for entry in c.items if entry != item]
-            finally:
-                c.io.release()
+            with self.state:
+                operation["state"] = final
 
     def status(self):
         pairs = {row["volume"]: row for row in self.store.pairs()}
         with self.state:
             cloud = self.cloud
             diagnostics = list(self.diagnostics)
+            clears = {volume: operation.copy() for volume, operation in self.clear_operations.items()}
             connections = [
                 replace(c, items=c.items.copy()) for c in self.connections.values()
             ]
         devices = [
-            self._status(c, pairs.get(c.volume.uuid), cloud) for c in connections
+            self._status(c, pairs.get(c.volume.uuid), cloud, clears.get(c.volume.uuid))
+            for c in connections
         ]
         for volume, pair in pairs.items():
             if not any(device["volume"] == volume for device in devices):
                 devices.append(self._saved_device(pair, cloud))
+        uploads = self._background_uploads(cloud)
+        if not uploads["pendingItems"]:
+            upload_state = "idle"
+        elif not uploads["pendingItemsForCurrentConnection"]:
+            upload_state = "needs_connection"
+        elif self.upload_error:
+            upload_state = "retrying"
+        else:
+            upload_state = "uploading"
         return {
             "devices": devices,
             "diagnostics": diagnostics,
             "uploadWaiting": self.upload_error,
             "cloudConnected": cloud.client is not None,
+            "backgroundUploads": uploads,
+            "cloudUploadState": upload_state,
+            "clearOperations": list(clears.values()),
         }
+
+    def _background_uploads(self, cloud):
+        progress = {
+            "pendingItems": 0,
+            "pendingBytes": 0,
+            "verifiedItems": 0,
+            "verifiedBytes": 0,
+            "pendingItemsForCurrentConnection": 0,
+        }
+        for row in self.store.upload_totals(cloud.origin):
+            if row["state"] == "verified":
+                progress["verifiedItems"] += row["items"]
+                progress["verifiedBytes"] += row["bytes"]
+            else:
+                progress["pendingItems"] += row["items"]
+                progress["pendingBytes"] += row["bytes"]
+                if cloud.client is not None:
+                    progress["pendingItemsForCurrentConnection"] += row["matching_items"]
+        return progress
 
     @staticmethod
     def _saved_device(pair, cloud):
@@ -608,9 +754,10 @@ class Engine:
             else None,
             "autoFree": bool(pair["auto_free"]),
             "state": "disconnected",
+            "cameraState": "disconnected",
         }
 
-    def _status(self, c, pair, cloud):
+    def _status(self, c, pair, cloud, clear_operation):
         status = (
             self._saved_device(pair, cloud)
             if pair
@@ -624,10 +771,34 @@ class Engine:
         status.update(
             connectionId=c.id, state=c.state, notice=c.notice, paused=c.paused.is_set()
         )
-        if not self._active_pair(pair, cloud):
-            return status
-        rows = self.store.rows(pair)
+        paired = bool(self._active_pair(pair, cloud))
+        rows = self.store.rows(pair) if paired else {}
         supported = [item for item in c.items if item.supported]
+        if c.state == "preparing":
+            camera_state = "preparing_unplug"
+        elif c.state == "ready":
+            camera_state = "ready_to_unplug"
+        elif not c.mounted:
+            camera_state = "disconnected"
+        elif c.paused.is_set():
+            camera_state = "paused"
+        elif clear_operation and clear_operation["state"] == "running":
+            camera_state = "clearing"
+        elif not pair or not status["cloudDevice"]:
+            camera_state = "unpaired"
+        elif not paired:
+            camera_state = "paused"
+        elif c.waiting_for_space:
+            camera_state = "waiting_for_space"
+        elif not c.scanned or any(
+            item not in rows or rows[item]["state"] == "writing" for item in supported
+        ):
+            camera_state = "copying"
+        else:
+            camera_state = "backed_up"
+        status["cameraState"] = camera_state
+        if not paired:
+            return status
         done = [
             item for item in supported if rows.get(item, {}).get("state") == "verified"
         ]

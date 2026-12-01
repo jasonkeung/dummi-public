@@ -33,7 +33,12 @@ publishable key** as the Media web build. Allow exactly
 the Google flow opens an OS browser with PKCE and returns the Supabase session
 only to the trusted Media frame. Release and auth configuration are
 separate from this code change. Add `--enable-camera-volumes` only after
-validation and sign/notarize with the approved distribution identity. For
+validation, with `--api-origin` set to the deployed Media API's HTTPS origin
+(for example, `https://api.example.invalid`, without `/api/media`). This
+becomes the initial API URL; a saved HTTPS URL in Settings still takes
+precedence. Set `--trusted-library-origin https://drive.jasonkeung.com` for
+the canonical public library at `/`; local and test origins default to
+`/media`. Sign/notarize with the approved distribution identity. For
 sign-in testing without any camera access, leave that option off and use
 `--trusted-library-origin` with the HTTPS test Media origin and its own
 Supabase project.
@@ -60,6 +65,7 @@ Set the connection URL and token to the fixture values and pair **Sample
 camera** with its corresponding Drive device. The sample unmount is
 simulated. The fixture store is a temporary directory, not `/Volumes` or
 the normal state directory. No fixture upload can target a non-loopback host.
+The loopback API URL is accepted only in this mode.
 
 On a Mac, verify the popover shows progress and one item left on camera
 for the `.srt` sidecar. The `.lrf` preview must not count.
@@ -83,14 +89,23 @@ synthetic data. Record those results before approving camera use or release.
   `dummi-r2-access-key-id` and `dummi-r2-secret-access-key` Keychain items
   are detected without importing or using them. The old tools are not removed.
 - **Prepare to unplug** pauses copy starts and clearing immediately. It waits
-  for the current copy and requests an ordinary `diskutil unmount`. When
-  unmount is blocked, close the app using the disk and retry. Staged backups
+  for the current camera I/O or clear check and requests an ordinary
+  `diskutil unmount`. When unmount is blocked, close the app using the disk
+  and retry. Staged backups
   keep uploading while Dummi Media stays open.
-- Clearing starts off. Each supported, unchanged original must have a
-  verified cloud copy and pass a fresh storage check. The daemon commits
+- Clearing starts off. Each supported original must match the verified copy
+  by SHA-256 and pass a fresh cloud storage check. Don't edit the camera's
+  files from another app while clearing. The daemon commits
   `pending_delete` to SQLite before unlinking. A pending entry never grants
   authority to unlink after restart.
-- DJI `.lrf` previews stay on the camera and do not appear in backup status.
+- The native menu shows clearing progress separately from uploads, including
+  how many files were removed or skipped. A confirmation targets only files
+  already verified when the request is accepted. Repeated requests while
+  clearing is active don't add files to it. If clearing stops, the app
+  doesn't resume the manual request after restart.
+- DJI `.lrf` previews do not appear in backup status. Clearing a verified
+  video also removes its matching DJI `.lrf`, `.thm`, and `.scr` previews
+  when they can be matched safely; subtitles and camera indexes are kept.
   Other unsupported sidecars, oversized files, and files that fail the
   media integrity check are reported as left on the camera. The single-PUT
   limit is 5 GiB minus 5 MiB. Uploads resume from durable staging with
@@ -102,7 +117,7 @@ synthetic data. Record those results before approving camera use or release.
 
 ## Automated tests
 
-From `macos/DummiMedia/`, on macOS or Linux:
+From `projects/media/macos/`, on macOS or Linux:
 
 ```sh
 python3 -m unittest discover -s Tests -v

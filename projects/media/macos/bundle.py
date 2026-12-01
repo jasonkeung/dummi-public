@@ -7,17 +7,23 @@ from urllib.parse import urlsplit
 
 
 def https_origin(value):
-    parts = urlsplit(value)
+    error = "Expected an HTTPS origin without a path"
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(error) from exc
     if (
         parts.scheme != "https"
         or not parts.hostname
         or parts.username
         or parts.password
         or parts.path not in {"", "/"}
-        or parts.query
-        or parts.fragment
+        or "?" in value
+        or "#" in value
+        or port == 0
     ):
-        raise argparse.ArgumentTypeError("Expected an HTTPS origin without a path")
+        raise argparse.ArgumentTypeError(error)
     return value.rstrip("/")
 
 
@@ -34,8 +40,11 @@ def main():
         type=https_origin,
         required=True,
     )
+    cli.add_argument("--api-origin", type=https_origin)
     cli.add_argument("--enable-camera-volumes", action="store_true")
     args = cli.parse_args()
+    if args.enable_camera_volumes and args.api_origin is None:
+        cli.error("--enable-camera-volumes requires --api-origin")
     tools = {"Python": args.python, "FFprobe": args.ffprobe, "FFmpeg": args.ffmpeg}
     if not all(path and Path(path).is_file() for path in tools.values()):
         cli.error("Specify executable paths for Python 3.11+, ffprobe and ffmpeg")
@@ -75,6 +84,8 @@ def main():
             for key, value in tools.items()
         },
     }
+    if args.api_origin is not None:
+        config["DummiAPIOrigin"] = args.api_origin
     with (bundle / "Info.plist").open("wb") as file:
         plistlib.dump(config, file)
     subprocess.run(

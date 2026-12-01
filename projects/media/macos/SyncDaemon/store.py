@@ -110,6 +110,21 @@ class Store:
                 dict(row) for row in db.execute("SELECT * FROM files ORDER BY rowid")
             ]
 
+    def upload_totals(self, origin):
+        with self.connection() as db:
+            return list(
+                db.execute(
+                    """
+                    SELECT state, COUNT(*) AS items, SUM(size) AS bytes,
+                           SUM(CASE WHEN origin = ? THEN 1 ELSE 0 END) AS matching_items
+                    FROM files
+                    WHERE state IN ('staged', 'checked', 'verified')
+                    GROUP BY state
+                    """,
+                    (origin,),
+                )
+            )
+
     def stage(self, key, pair, item, sha256, md5):
         with self.connection() as db:
             db.execute(

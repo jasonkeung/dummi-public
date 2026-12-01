@@ -47,3 +47,19 @@ and both health endpoints. With an isolated Supabase project, verify sign-in
 and one synthetic game history write and Media catalog read. The background
 Media worker is configured and deployed separately after Media storage and the
 job schema are ready.
+
+## Canonical Media cutover
+
+Keep public Media at `https://drive.jasonkeung.com/`. The app selects the
+root Media route only on that hostname; preserve the original host when
+proxying it. The apex site points users to Drive, and localhost and temporary
+test hostnames still use `/media`. The Drive proxy must serve `/` and
+`/assets/*`, including `/assets/manifest-media-drive.json` and
+`/assets/media-icon.svg`. The Drive manifest starts at and is scoped to `/`.
+
+Before switching traffic, allow `https://drive.jasonkeung.com/` as a web
+OAuth return URL and include `https://drive.jasonkeung.com` in
+`MEDIA_WEB_ORIGINS`. The macOS app uses the same Drive origin, the verified
+HTTPS API origin, and its separate `com.jasonkeung.dummimedia://auth/callback`
+redirect. Leave the existing production route in place until the replacement
+deployment and its configuration are verified.

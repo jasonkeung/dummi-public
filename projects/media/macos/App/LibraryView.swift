@@ -30,17 +30,32 @@ struct WebOrigin: Equatable, CustomStringConvertible {
 
     var isLocal: Bool { Self.local.contains(host) }
 
+    private var isCanonicalDrive: Bool {
+        scheme == "https" && host == "drive.jasonkeung.com" && port == 443
+    }
+
+    var defaultLibraryURL: String { description + (isCanonicalDrive ? "/" : "/media") }
+
     var description: String {
         let authority = host.contains(":") ? "[\(host)]" : host
         let suffix = port == (scheme == "https" ? 443 : 80) ? "" : ":\(port)"
         return "\(scheme)://\(authority)\(suffix)"
     }
 
-    static func api(_ string: String) throws -> WebOrigin {
+    static func api(_ string: String, validating: Bool = false) throws -> WebOrigin {
+        let message = validating
+            ? "Enter the loopback fixture API URL including its port."
+            : "Enter an HTTPS API origin without a path."
         guard let url = URL(string: string), let origin = WebOrigin(url),
-              origin.scheme == "https" || origin.isLocal,
               url.path.isEmpty || url.path == "/", url.query == nil, url.fragment == nil else {
-            throw MediaFailure("Enter an HTTPS API URL or a local development address.")
+            throw MediaFailure(message)
+        }
+        if validating {
+            guard origin.scheme == "http", origin.host == "127.0.0.1", origin.port != 80 else {
+                throw MediaFailure(message)
+            }
+        } else if origin.scheme != "https" {
+            throw MediaFailure(message)
         }
         return origin
     }
@@ -49,6 +64,11 @@ struct WebOrigin: Equatable, CustomStringConvertible {
         guard let url = URL(string: string), let origin = WebOrigin(url),
               (origin == .trusted || origin.isLocal), url.fragment == nil else {
             throw MediaFailure("Use the Drive URL or a local development address for the library.")
+        }
+        if origin.isCanonicalDrive, ["", "/media", "/media/"].contains(url.path),
+           var canonical = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            canonical.path = "/"
+            return canonical.url ?? url
         }
         return url
     }
@@ -217,7 +237,10 @@ struct LibraryView: NSViewRepresentable {
                     switch action {
                     case "getStatus":
                         if origin == .trusted || model.isValidating,
-                           let camera = model.activeCamera, camera.paired, let status = camera.bridgeStatus {
+                           let camera = model.activeCamera, camera.paired, var status = camera.bridgeStatus {
+                            if let id = camera.connectionId, model.isClearBusy(id) {
+                                status["verifiedBytes"] = 0
+                            }
                             replyHandler(status, nil)
                         } else {
                             replyHandler(NSNull(), nil)

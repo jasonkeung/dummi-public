@@ -60,9 +60,6 @@ const money = (value: number) =>
 const deltaMoney = (value: number) =>
   `${value >= 0 ? '+' : '-'}${money(value)}`;
 
-const compactMoney = (value: number) =>
-  `$${(Math.round(value / 100) / 10).toFixed(1)}k`;
-
 /* ---------------------------------------------------------------- layout -- */
 
 /**
@@ -123,6 +120,7 @@ const normalizeCashSeries = (history: unknown): number[][] => {
 /* ---------------------------------------------------------------- chart -- */
 
 type EndLabel = {
+  shopIndex: number;
   name: string;
   color: string;
   value: number;
@@ -178,13 +176,15 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
   const cardW = 1080 - layout.cardInset * 2;
   const cardH = layout.cardHeight;
 
-  const padLeft = lerp(78, 86, expand);
-  const padRight = lerp(214, 226, expand);
+  const padLeft = 30;
+  const padRight = lerp(240, 290, expand);
   const padTop = 66;
   const padBottom = lerp(34, 44, expand);
 
   const x0 = padLeft;
   const x1 = cardW - padRight;
+  // Keep the baseline caption in its own space beside the start of the curves.
+  const plotStart = x0 + 152;
   const y0 = padTop;
   const y1 = cardH - padBottom;
 
@@ -192,12 +192,12 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
   const lo = Math.min(...values, START_CASH);
   const hi = Math.max(...values, START_CASH);
   const mid = (lo + hi) / 2;
-  const span = Math.max(hi - lo, 1200);
-  const domainLo = mid - span * 0.58;
-  const domainHi = mid + span * 0.58;
+  const span = Math.max(hi - lo, 360);
+  const domainLo = mid - span * 0.68;
+  const domainHi = mid + span * 0.68;
 
   const xFor = (index: number) =>
-    x0 + ((x1 - x0) * index) / Math.max(1, pointCount - 1);
+    plotStart + ((x1 - plotStart) * index) / Math.max(1, pointCount - 1);
 
   const yFor = (value: number) =>
     y0 + ((domainHi - value) / (domainHi - domainLo)) * (y1 - y0);
@@ -219,14 +219,11 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
     };
   });
 
-  const showPills = expand > 0.3;
-  const pillOpacity = smoothstep(0.26, 0.34, expand);
-  // Two-line label blocks (name + value, then the delta pill) need real room:
-  // a 58px gap would stack Peach's pill on top of Blue's value line.
-  const gap = showPills ? 112 : 52;
+  const gap = lerp(68, 96, expand);
 
   const labels: EndLabel[] = series
-    .map((shop) => ({
+    .map((shop, shopIndex) => ({
+      shopIndex,
       name: shop.name,
       color: shop.color,
       value: shop.value,
@@ -238,8 +235,8 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
   // Symmetric relaxation: labels start on their dots and push apart evenly,
   // so a tight cluster (all three shops within a few hundred dollars) centres
   // itself instead of cascading off the bottom of the card.
-  const minLabelY = 40;
-  const maxLabelY = cardH - (showPills ? 42 : 30);
+  const minLabelY = lerp(84, 94, expand);
+  const maxLabelY = cardH - lerp(36, 44, expand);
   for (let pass = 0; pass < 14; pass++) {
     for (let i = 1; i < labels.length; i++) {
       const overlap = gap - (labels[i].labelY - labels[i - 1].labelY);
@@ -252,10 +249,17 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
       label.labelY = clamp(label.labelY, minLabelY, maxLabelY);
     }
   }
+  // Enforce the full gap after relaxation, leaving room for every lower label.
+  for (let i = 0; i < labels.length; i++) {
+    const minY = i === 0 ? minLabelY : labels[i - 1].labelY + gap;
+    const maxY = maxLabelY - (labels.length - 1 - i) * gap;
+    labels[i].labelY = clamp(labels[i].labelY, minY, maxY);
+  }
 
   const baselineY = yFor(START_CASH);
-  const gridValues = [domainLo, domainLo + (domainHi - domainLo) / 3, domainLo + ((domainHi - domainLo) * 2) / 3, domainHi];
-  const lineWidth = lerp(5, 7, expand);
+  const baselineFont = lerp(22, 24, expand);
+  const baselineLabelY = baselineY < y0 + 14 ? baselineY + baselineFont + 8 : baselineY - 12;
+  const lineWidth = lerp(6.5, 10, expand);
 
   return (
     <div
@@ -279,7 +283,6 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
         fontFamily: FONT,
       }}
     >
-      {/* Title row — tiny, top-left, never competing with the data. */}
       <div
         style={{
           position: 'absolute',
@@ -288,7 +291,7 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
           display: 'flex',
           alignItems: 'center',
           gap: 12,
-          fontSize: 22,
+          fontSize: lerp(24, 26, expand),
           fontWeight: 800,
           letterSpacing: 3,
           color: 'rgba(255,250,240,0.62)',
@@ -315,35 +318,6 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
         viewBox={`0 0 ${cardW} ${cardH}`}
         style={{position: 'absolute', inset: 0, display: 'block'}}
       >
-        {/* Faint grid + money scale. */}
-        {gridValues.map((value, index) => {
-          const gy = yFor(value);
-          return (
-            <g key={`grid-${index}`}>
-              <line
-                x1={x0}
-                x2={x1}
-                y1={gy}
-                y2={gy}
-                stroke="rgba(255,250,240,0.09)"
-                strokeWidth={1.5}
-              />
-              <text
-                x={x0 - 12}
-                y={gy + 6}
-                textAnchor="end"
-                fill="rgba(255,250,240,0.38)"
-                fontSize={18}
-                fontWeight={700}
-                fontFamily={FONT}
-                style={{fontVariantNumeric: 'tabular-nums'}}
-              >
-                {compactMoney(value)}
-              </text>
-            </g>
-          );
-        })}
-
         {/* $10,000 break-even baseline. */}
         <line
           x1={x0}
@@ -355,22 +329,21 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
           strokeDasharray="10 10"
         />
         <text
-          x={x1 - 4}
-          y={baselineY - 12}
-          textAnchor="end"
-          fill="rgba(245,176,66,0.9)"
-          fontSize={18}
+          x={x0 + 6}
+          y={baselineLabelY}
+          fill={AMBER}
+          fontSize={baselineFont}
           fontWeight={800}
-          letterSpacing={1.4}
+          letterSpacing={0.8}
           fontFamily={FONT}
           style={{fontVariantNumeric: 'tabular-nums'}}
         >
-          {`${money(START_CASH)} START`}
+          {`$${START_CASH / 1_000}K START`}
         </text>
 
         {/* One crisp curve per shop, Day 0 -> now. */}
-        {series.map((shop) => (
-          <g key={shop.name}>
+        {series.map((shop, shopIndex) => (
+          <g key={shopIndex}>
             <path
               d={smoothPath(shop.points, y0 - 4, y1 + 4)}
               fill="none"
@@ -383,7 +356,7 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
             <circle
               cx={shop.points[shop.points.length - 1]?.[0] ?? x1}
               cy={shop.dotY}
-              r={lerp(6, 10, expand)}
+              r={lerp(7, 12, expand)}
               fill={shop.color}
               stroke={ESPRESSO}
               strokeWidth={3}
@@ -392,7 +365,7 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
               x1={x1 + 6}
               x2={x1 + 16}
               y1={shop.dotY}
-              y2={labels.find((label) => label.name === shop.name)?.labelY ?? shop.dotY}
+              y2={labels.find((label) => label.shopIndex === shopIndex)?.labelY ?? shop.dotY}
               stroke={`${shop.color}88`}
               strokeWidth={2}
               strokeLinecap="round"
@@ -406,59 +379,49 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
         const delta = label.value - START_CASH;
         return (
           <div
-            key={`label-${label.name}`}
+            key={label.shopIndex}
             style={{
               position: 'absolute',
-              left: x1 + 18,
+              left: x1 + 22,
+              right: SAFE_RIGHT - layout.cardInset,
               top: label.labelY,
               transform: 'translateY(-50%)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'flex-start',
-              gap: 5,
+              gap: 4,
               whiteSpace: 'nowrap',
             }}
           >
-            <div style={{display: 'flex', alignItems: 'baseline', gap: 9}}>
-              <span
-                style={{
-                  fontSize: lerp(22, 27, expand),
-                  fontWeight: 900,
-                  letterSpacing: 0.4,
-                  color: label.color,
-                }}
-              >
-                {label.name}
-              </span>
-              <span
-                style={{
-                  fontSize: lerp(21, 25, expand),
-                  fontWeight: 800,
-                  color: CREAM,
-                  fontVariantNumeric: 'tabular-nums',
-                  textShadow: '0 2px 10px rgba(0,0,0,0.8)',
-                }}
-              >
-                {money(label.value)}
-              </span>
-            </div>
-            {pillOpacity > 0.001 ? (
-              <span
-                style={{
-                  opacity: pillOpacity,
-                  fontSize: 17,
-                  fontWeight: 900,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: delta >= 0 ? '#062514' : '#2b0b0b',
-                  background: delta >= 0 ? '#52e58c' : '#ff5c5c',
-                  borderRadius: 999,
-                  padding: '3px 10px',
-                  letterSpacing: 0.3,
-                }}
-              >
-                {deltaMoney(delta)}
-              </span>
-            ) : null}
+            <span
+              style={{
+                maxWidth: '100%',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                fontSize: lerp(28, 38, expand),
+                lineHeight: 1,
+                fontWeight: 900,
+                letterSpacing: 0.4,
+                color: label.color,
+              }}
+            >
+              {label.name}
+            </span>
+            <span
+              style={{
+                fontSize: lerp(20, 26, expand),
+                lineHeight: 1,
+                fontWeight: 900,
+                fontVariantNumeric: 'tabular-nums',
+                color: delta >= 0 ? '#062514' : '#2b0b0b',
+                background: delta >= 0 ? TONE_COLORS.profit : TONE_COLORS.loss,
+                borderRadius: 999,
+                padding: '4px 10px',
+                letterSpacing: 0.3,
+              }}
+            >
+              {deltaMoney(delta)}
+            </span>
           </div>
         );
       })}
@@ -569,7 +532,7 @@ const ThoughtBubble: React.FC<{state: FrameState}> = ({state}) => {
     >
       <div
         style={{
-          maxWidth: 820,
+          maxWidth: '100%',
           padding: '18px 26px',
           borderRadius: 24,
           background:
@@ -589,7 +552,7 @@ const ThoughtBubble: React.FC<{state: FrameState}> = ({state}) => {
             display: 'flex',
             alignItems: 'center',
             gap: 10,
-            fontSize: 20,
+            fontSize: 22,
             fontWeight: 900,
             letterSpacing: 1.8,
             textTransform: 'uppercase',
@@ -610,11 +573,15 @@ const ThoughtBubble: React.FC<{state: FrameState}> = ({state}) => {
         <div
           style={{
             color: CREAM,
-            fontSize: 30,
+            fontSize: 34,
             fontWeight: 700,
-            lineHeight: 1.28,
+            lineHeight: 1.15,
             letterSpacing: -0.2,
             textShadow: '0 2px 10px rgba(0,0,0,0.6)',
+            display: '-webkit-box',
+            WebkitBoxOrient: 'vertical',
+            WebkitLineClamp: 2,
+            overflow: 'hidden',
           }}
         >
           {`“${thought.text}”`}
@@ -677,7 +644,7 @@ export const OverlayHUD: React.FC<{state: FrameState}> = ({state}) => {
           backdropFilter: 'blur(10px)',
           WebkitBackdropFilter: 'blur(10px)',
           color: CREAM,
-          fontSize: 26,
+          fontSize: 28,
           fontWeight: 900,
           letterSpacing: 1.6,
           fontVariantNumeric: 'tabular-nums',

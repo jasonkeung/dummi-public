@@ -48,6 +48,14 @@ Distilled craft principles for making **Tiny World** shorts feel like crisp anim
 - **Procedural Canvas2D Textures:** Paint subtle brick, wood, stone, and roof seams onto Canvas2D textures rather than relying on flat solid-color boxes.
 - **No film grain:** Keep grain off — it bloats MP4 size ~4× and turns to compression mush on TikTok/Shorts.
 
+### Mobile-First Charts & Data Legibility
+- **Arm's-length phone test:** Every chart label, number, and callout must be instantly readable on a 6-inch phone screen while scrolling — target **`32–38 px`** for primary series labels and **`24–28 px`** for delta pills/badges on `1080×1920`. Avoid `< 22 px` micro-text anywhere on screen.
+- **Zero chart junk:** Drop Y-axis tick numbers (`$10.6k`, `$9.6k`) and dense horizontal grids. Keep only:
+  1. One crisp dashed **baseline** (e.g. `$10K START`, `24 px`, anchored cleanly away from the curves).
+  2. **Thick, high-contrast curves** (`8–10 px` stroke) with tight Y-domain scaling so divergence fills the card height instead of hugging a flat middle strip.
+  3. **Simplified direct end-labels:** Just **Name + Net Delta** (e.g. `GPT  -$139`, `Peach  +$70`) — omit redundant raw balances like `$9,861` when the delta already tells the story.
+- **Thought bubbles & pills:** Keep headers `>= 22–24 px`, thought-bubble quotes `>= 34 px` (max 2 short lines), and high-contrast dark espresso glass backing.
+
 ### Camera & Motion Craft
 - **No dead holds (≥ 4 frames):** Even during holds, add a subtle creeping push-in (`0.15–0.35%/frame`, bumping to `~0.6%/frame` on punch words).
 - **Smooth glides + snappy impacts:** Use `18–40 frame` ease-out glides for spatial transitions and save hard cuts for major location/act jumps. Use `4–5°` dutch tilts or `7-frame` decaying flip-kicks on sharp impact beats (e.g., `SOLD OUT!`, sudden betrayal, crash).

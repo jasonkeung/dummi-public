@@ -1,5 +1,4 @@
 import json
-from collections import defaultdict
 from unittest.mock import create_autospec
 from uuid import UUID, uuid4
 
@@ -7,8 +6,8 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from supabase import ClientOptions, create_client
 
+from media import auth as media_auth
 from media.captions import format_srt, format_vtt, rebase_utterances_for_clips
 from media.providers import (
     EmbeddingProvider,
@@ -17,6 +16,8 @@ from media.providers import (
 )
 from media.router import router
 from media.storage import BlobStore, edit_output_key
+from supabase_auth import AuthVerificationError
+from tests.fake_pg import FakePostgres
 
 OWNER = str(uuid4())
 OTHER = str(uuid4())
@@ -30,6 +31,14 @@ VECTOR = [0.1, 0.2, 0.3]
 
 def bearer(token="owner-jwt"):
     return {"Authorization": f"Bearer {token}"}
+
+
+def _fake_verify(token: str) -> UUID:
+    if token == "owner-jwt":
+        return UUID(OWNER)
+    if token == "other-jwt":
+        return UUID(OTHER)
+    raise AuthVerificationError("Invalid JWT")
 
 
 def asset_row(asset_id, owner=OWNER, filename="clip.mp4"):
@@ -62,123 +71,6 @@ def utterance(asset_id, start_ms, end_ms, text, *, speaker=None, background=Fals
     }
 
 
-class FakeSupabase:
-    def __init__(self):
-        self.tables = defaultdict(list)
-        self.tables["media_assets"].extend(
-            [
-                asset_row(ASSET_A, filename="a.mp4"),
-                asset_row(ASSET_B, filename="b.mp4"),
-                asset_row(FOREIGN, owner=OTHER, filename="foreign.mp4"),
-            ]
-        )
-        self.tables["media_utterances"].extend(
-            [
-                utterance(ASSET_A, 0, 2000, "first words", speaker="Alice"),
-                utterance(ASSET_A, 2500, 4000, "second sentence", speaker="Bob"),
-                utterance(ASSET_A, 5000, 6000, "background noise", background=True),
-                utterance(ASSET_B, 0, 1500, "clip b start", speaker="Carol"),
-                utterance(ASSET_B, 2000, 3500, "clip b end", speaker="Carol"),
-            ]
-        )
-        self.tables["media_moments"].extend(
-            [
-                {
-                    "id": str(uuid4()),
-                    "owner_id": OWNER,
-                    "asset_id": ASSET_A,
-                    "start_ms": 0,
-                    "end_ms": 2000,
-                    "description": "first words",
-                    "source_kind": "transcript",
-                },
-                {
-                    "id": str(uuid4()),
-                    "owner_id": OWNER,
-                    "asset_id": ASSET_A,
-                    "start_ms": 2500,
-                    "end_ms": 4000,
-                    "description": "second sentence",
-                    "source_kind": "transcript",
-                },
-                {
-                    "id": str(uuid4()),
-                    "owner_id": OWNER,
-                    "asset_id": ASSET_B,
-                    "start_ms": 0,
-                    "end_ms": 1500,
-                    "description": "clip b start",
-                    "source_kind": "visual",
-                },
-            ]
-        )
-
-    def request(self, request):
-        assert request.url.host == "media.test"
-        path = request.url.path
-        if path == "/auth/v1/user":
-            token = request.headers["Authorization"]
-            if token not in ("Bearer owner-jwt", "Bearer other-jwt"):
-                return httpx.Response(401, json={"message": "Invalid JWT"})
-            return httpx.Response(
-                200,
-                json={
-                    "id": OWNER if token == "Bearer owner-jwt" else OTHER,
-                    "email": "owner@example.invalid",
-                    "aud": "authenticated",
-                    "app_metadata": {},
-                    "user_metadata": {},
-                    "created_at": CREATED,
-                },
-            )
-
-        payload = json.loads(request.content) if request.content else None
-        if path == "/rest/v1/rpc/search_media_moments":
-            return self._search(payload)
-
-        table = self.tables[path.removeprefix("/rest/v1/")]
-        if request.method == "POST":
-            row = {"id": str(uuid4()), "created_at": CREATED, **payload}
-            table.append(row)
-            return httpx.Response(201, json=[row])
-
-        params = request.url.params
-        rows = list(table)
-        for field, value in params.items():
-            if value.startswith("eq."):
-                expected = value[3:]
-                rows = [row for row in rows if row.get(field) == expected]
-            elif value.startswith("in.("):
-                expected = value[4:-1].split(",")
-                rows = [row for row in rows if row.get(field) in expected]
-        for order in reversed(params.get("order", "").split(",")):
-            if order:
-                field, direction, *_ = order.split(".")
-                known = [row for row in rows if row.get(field) is not None]
-                rows = sorted(
-                    known, key=lambda row: row[field], reverse=direction == "desc"
-                ) + [row for row in rows if row.get(field) is None]
-        offset = int(params.get("offset", 0))
-        rows = rows[offset : offset + int(params.get("limit", len(rows)))]
-        columns = params.get("select", "*")
-        if columns != "*":
-            rows = [{field: row.get(field) for field in columns.split(",")} for row in rows]
-        return httpx.Response(200, json=rows)
-
-    def _search(self, payload):
-        rows = list(self.tables["media_moments"])
-        rows = [row for row in rows if row.get("owner_id") == payload.get("p_owner_id")]
-        if payload.get("p_asset_id"):
-            rows = [row for row in rows if row.get("asset_id") == payload["p_asset_id"]]
-        if payload.get("p_source_kind"):
-            rows = [
-                row
-                for row in rows
-                if row.get("source_kind") == payload["p_source_kind"]
-            ]
-        return httpx.Response(200, json=rows[: payload.get("p_limit", 20)])
-
-
 class FakeEmbeddingProvider:
     def __init__(self, vector=VECTOR):
         self.vector = vector
@@ -203,22 +95,62 @@ def setup(monkeypatch):
     monkeypatch.setenv("MEDIA_OWNER_ID", OWNER)
     monkeypatch.delenv("MEDIA_EMBEDDING_API_KEY", raising=False)
     monkeypatch.delenv("MEDIA_TRANSLATE_API_KEY", raising=False)
-    service = FakeSupabase()
-    with httpx.Client(transport=httpx.MockTransport(service.request)) as transport:
-        db = create_client(
-            "https://media.test",
-            "not-a-real-service-key",
-            options=ClientOptions(
-                httpx_client=transport, auto_refresh_token=False, persist_session=False
-            ),
-        )
-        store = create_autospec(BlobStore, instance=True)
-        app = FastAPI()
-        app.state.media_supabase = db
-        app.state.media_blob_store = store
-        app.include_router(router, prefix="/api/media")
-        with TestClient(app, base_url="http://testserver/api/media/") as client:
-            yield client, db, service.tables, store, app
+    monkeypatch.setattr(media_auth, "verify_supabase_token", _fake_verify)
+    db = FakePostgres(created=CREATED)
+    db.tables["media_assets"].extend(
+        [
+            asset_row(ASSET_A, filename="a.mp4"),
+            asset_row(ASSET_B, filename="b.mp4"),
+            asset_row(FOREIGN, owner=OTHER, filename="foreign.mp4"),
+        ]
+    )
+    db.tables["media_utterances"].extend(
+        [
+            utterance(ASSET_A, 0, 2000, "first words", speaker="Alice"),
+            utterance(ASSET_A, 2500, 4000, "second sentence", speaker="Bob"),
+            utterance(ASSET_A, 5000, 6000, "background noise", background=True),
+            utterance(ASSET_B, 0, 1500, "clip b start", speaker="Carol"),
+            utterance(ASSET_B, 2000, 3500, "clip b end", speaker="Carol"),
+        ]
+    )
+    db.tables["media_moments"].extend(
+        [
+            {
+                "id": str(uuid4()),
+                "owner_id": OWNER,
+                "asset_id": ASSET_A,
+                "start_ms": 0,
+                "end_ms": 2000,
+                "description": "first words",
+                "source_kind": "transcript",
+            },
+            {
+                "id": str(uuid4()),
+                "owner_id": OWNER,
+                "asset_id": ASSET_A,
+                "start_ms": 2500,
+                "end_ms": 4000,
+                "description": "second sentence",
+                "source_kind": "transcript",
+            },
+            {
+                "id": str(uuid4()),
+                "owner_id": OWNER,
+                "asset_id": ASSET_B,
+                "start_ms": 0,
+                "end_ms": 1500,
+                "description": "clip b start",
+                "source_kind": "visual",
+            },
+        ]
+    )
+    store = create_autospec(BlobStore, instance=True)
+    app = FastAPI()
+    app.state.db_pool = db
+    app.state.media_blob_store = store
+    app.include_router(router, prefix="/api/media")
+    with TestClient(app, base_url="http://testserver/api/media/") as client:
+        yield client, db, db.tables, store, app
 
 
 def new_token(client, *scopes):

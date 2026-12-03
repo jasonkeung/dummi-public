@@ -1,15 +1,9 @@
-"""Supabase-backed persistence for Word Hunt player stats."""
+"""PostgreSQL-backed persistence for Word Hunt player stats."""
 
 from __future__ import annotations
 
-import os
-
-from supabase import Client, create_client
-
-try:
-    from supabase import ClientOptions
-except ImportError:
-    from supabase.lib.client_options import ClientOptions
+from psycopg import Connection
+from psycopg.types.json import Jsonb
 
 from wordhunt.schemas import WordHuntGame, WordHuntStats
 
@@ -20,63 +14,85 @@ GAMES_TABLE = "wordhunt_player_games"
 GAMES_COLUMNS = "game_id, letters, grid_size, score, found_words, played_at"
 
 
-def get_scoped_supabase_client(access_token: str) -> Client:
-    """Client that carries the user's own JWT, so RLS scopes reads/writes to them."""
-    supabase_url = os.getenv("SUPABASE_URL")
-    supabase_key = os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_SERVICE_KEY")
-    if not supabase_url or not supabase_key:
-        raise RuntimeError("Missing SUPABASE_URL and SUPABASE_ANON_KEY/SUPABASE_SERVICE_KEY.")
-    return create_client(
-        supabase_url,
-        supabase_key,
-        options=ClientOptions(headers={"Authorization": f"Bearer {access_token}"}),
-    )
-
-
-def load_stats(supabase: Client, user_id: str) -> WordHuntStats:
-    rows = (
-        supabase.table(STATS_TABLE)
-        .select(STATS_COLUMNS)
-        .eq("user_id", user_id)
-        .limit(1)
-        .execute()
-        .data
-        or []
-    )
-    if not rows:
+def load_stats(conn: Connection, user_id: str) -> WordHuntStats:
+    row = conn.execute(
+        f"SELECT {STATS_COLUMNS} FROM {STATS_TABLE} WHERE user_id = %s LIMIT 1",
+        (user_id,),
+    ).fetchone()
+    if row is None:
         return WordHuntStats()
-    return WordHuntStats.model_validate(rows[0])
+    return WordHuntStats.model_validate(row)
 
 
-def upsert_stats(supabase: Client, user_id: str, stats: WordHuntStats) -> WordHuntStats:
-    row = {"user_id": user_id, **stats.model_dump(mode="json")}
-    response = supabase.table(STATS_TABLE).upsert(row, on_conflict="user_id").execute()
-    if not response.data:
+def upsert_stats(conn: Connection, user_id: str, stats: WordHuntStats) -> WordHuntStats:
+    data = stats.model_dump(mode="json")
+    row = conn.execute(
+        f"""
+        INSERT INTO {STATS_TABLE} (
+            user_id, games_played, best_score, best_word, best_word_score
+        )
+        VALUES (%s, %s, %s, %s, %s)
+        ON CONFLICT (user_id) DO UPDATE SET
+            games_played = EXCLUDED.games_played,
+            best_score = EXCLUDED.best_score,
+            best_word = EXCLUDED.best_word,
+            best_word_score = EXCLUDED.best_word_score,
+            updated_at = now()
+        RETURNING {STATS_COLUMNS}
+        """,
+        (
+            user_id,
+            data["games_played"],
+            data["best_score"],
+            data["best_word"],
+            data["best_word_score"],
+        ),
+    ).fetchone()
+    if row is None:
         raise RuntimeError("Failed to save Word Hunt stats.")
-    return WordHuntStats.model_validate(response.data[0])
+    return WordHuntStats.model_validate(row)
 
 
-def list_games(supabase: Client, user_id: str, limit: int) -> list[WordHuntGame]:
-    rows = (
-        supabase.table(GAMES_TABLE)
-        .select(GAMES_COLUMNS)
-        .eq("user_id", user_id)
-        .order("played_at", desc=True)
-        .limit(limit)
-        .execute()
-        .data
-        or []
-    )
+def list_games(conn: Connection, user_id: str, limit: int) -> list[WordHuntGame]:
+    rows = conn.execute(
+        f"""
+        SELECT {GAMES_COLUMNS}
+        FROM {GAMES_TABLE}
+        WHERE user_id = %s
+        ORDER BY played_at DESC
+        LIMIT %s
+        """,
+        (user_id, limit),
+    ).fetchall()
     return [WordHuntGame.model_validate(row) for row in rows]
 
 
-def upsert_game(supabase: Client, user_id: str, game: WordHuntGame) -> WordHuntGame:
-    row = {"user_id": user_id, **game.model_dump(mode="json")}
-    response = (
-        supabase.table(GAMES_TABLE)
-        .upsert(row, on_conflict="user_id,game_id")
-        .execute()
-    )
-    if not response.data:
+def upsert_game(conn: Connection, user_id: str, game: WordHuntGame) -> WordHuntGame:
+    data = game.model_dump(mode="json")
+    row = conn.execute(
+        f"""
+        INSERT INTO {GAMES_TABLE} (
+            user_id, game_id, letters, grid_size, score, found_words, played_at
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (user_id, game_id) DO UPDATE SET
+            letters = EXCLUDED.letters,
+            grid_size = EXCLUDED.grid_size,
+            score = EXCLUDED.score,
+            found_words = EXCLUDED.found_words,
+            played_at = EXCLUDED.played_at
+        RETURNING {GAMES_COLUMNS}
+        """,
+        (
+            user_id,
+            data["game_id"],
+            Jsonb(data["letters"]),
+            data["grid_size"],
+            data["score"],
+            Jsonb(data["found_words"]),
+            data["played_at"],
+        ),
+    ).fetchone()
+    if row is None:
         raise RuntimeError("Failed to save Word Hunt game.")
-    return WordHuntGame.model_validate(response.data[0])
+    return WordHuntGame.model_validate(row)

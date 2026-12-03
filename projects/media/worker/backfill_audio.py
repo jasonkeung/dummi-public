@@ -20,7 +20,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID
 
-import httpx
+import psycopg
+from psycopg.rows import dict_row
 
 from backend.media.config import configured_blob_store
 from backend.media.storage import BlobStore, StorageError, derivative_key
@@ -29,62 +30,13 @@ from worker.jobs.source import RANGE_BYTES, MediaError, ensure_space
 from worker.queue import Job, MediaQueue
 
 
-def _ready_derivatives(
-    queue: MediaQueue, owner_id: UUID, kind: str
-) -> dict[UUID, str]:
-    rows = queue.request(
-        "GET",
-        "media_derivatives",
-        params={
-            "owner_id": f"eq.{owner_id}",
-            "kind": f"eq.{kind}",
-            "status": "eq.ready",
-            "select": "asset_id,storage_key",
-        },
-    ).json()
-    result: dict[UUID, str] = {}
-    for row in rows:
-        asset_id = row.get("asset_id")
-        storage_key = row.get("storage_key")
-        if asset_id and storage_key:
-            result[UUID(asset_id)] = storage_key
-    return result
-
-
-def _ready_ids(queue: MediaQueue, owner_id: UUID, kind: str) -> set[UUID]:
-    rows = queue.request(
-        "GET",
-        "media_derivatives",
-        params={
-            "owner_id": f"eq.{owner_id}",
-            "kind": f"eq.{kind}",
-            "status": "eq.ready",
-            "select": "asset_id",
-        },
-    ).json()
-    return {UUID(row["asset_id"]) for row in rows if row.get("asset_id")}
-
-
-def _video_asset_ids(queue: MediaQueue, owner_id: UUID) -> set[UUID]:
-    rows = queue.request(
-        "GET",
-        "media_assets",
-        params={
-            "owner_id": f"eq.{owner_id}",
-            "media_type": "eq.video",
-            "select": "id",
-        },
-    ).json()
-    return {UUID(row["id"]) for row in rows if row.get("id")}
-
-
 def eligible_assets(
     queue: MediaQueue, owner_id: UUID, *, limit: int | None = None
 ) -> list[tuple[UUID, str]]:
     """Assets with a ready proxy and no ready audio, in stable id order."""
-    proxies = _ready_derivatives(queue, owner_id, "proxy")
-    with_audio = _ready_ids(queue, owner_id, "audio")
-    videos = _video_asset_ids(queue, owner_id)
+    proxies = queue.ready_derivatives(owner_id, "proxy")
+    with_audio = queue.ready_derivative_ids(owner_id, "audio")
+    videos = queue.video_asset_ids(owner_id)
     eligible: list[tuple[UUID, str]] = []
     for asset_id in sorted(videos, key=str):
         if asset_id in proxies and asset_id not in with_audio:
@@ -188,12 +140,9 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        url = httpx.URL(os.environ["SUPABASE_URL"])
-        if url.scheme != "https" or not url.host or url.userinfo:
-            raise ValueError("Invalid Supabase URL")
-        key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
-        if not key.strip():
-            raise ValueError("Missing Supabase service role key")
+        database_url = os.environ["DATABASE_URL"].strip()
+        if not database_url:
+            raise ValueError("Missing DATABASE_URL")
     except (KeyError, ValueError) as exc:
         parser.exit(
             1, f"backfill-audio: configuration invalid: {type(exc).__name__}\n"
@@ -201,14 +150,12 @@ def main() -> int:
 
     try:
         with (
-            httpx.Client(
-                base_url=f"{str(url).rstrip('/')}/rest/v1/",
-                headers={"apikey": key, "Authorization": f"Bearer {key}"},
-                timeout=20,
-            ) as client,
+            psycopg.connect(
+                database_url, row_factory=dict_row, autocommit=True
+            ) as conn,
             TemporaryDirectory(prefix="media-backfill-audio-") as scratch_root,
         ):
-            queue = MediaQueue(client)
+            queue = MediaQueue(conn)
             store = configured_blob_store() if args.apply else None
             summary = backfill(
                 queue,
@@ -218,7 +165,7 @@ def main() -> int:
                 apply=args.apply,
                 scratch=Path(scratch_root),
             )
-    except (httpx.HTTPError, StorageError, MediaError) as exc:
+    except (psycopg.Error, StorageError, MediaError) as exc:
         parser.exit(
             1,
             f"Media audio backfill failed ({type(exc).__name__}); safe to rerun.\n",

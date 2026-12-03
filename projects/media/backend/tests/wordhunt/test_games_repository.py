@@ -6,63 +6,38 @@ from wordhunt.repository import list_games, upsert_game
 from wordhunt.schemas import WordHuntGame
 
 
-class _FakeResponse:
-    def __init__(self, data):
-        self.data = data
-
-
-class _FakeSelectQuery:
+class _FakeCursor:
     def __init__(self, rows):
         self._rows = rows
 
-    def select(self, *_args, **_kwargs):
-        return self
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
 
-    def eq(self, *_args, **_kwargs):
-        return self
-
-    def order(self, *_args, **_kwargs):
-        return self
-
-    def limit(self, *_args, **_kwargs):
-        return self
-
-    def execute(self):
-        return _FakeResponse(self._rows)
+    def fetchall(self):
+        return self._rows
 
 
-class _FakeUpsertQuery:
-    def __init__(self, table):
-        self._table = table
-
-    def upsert(self, row, on_conflict=None):
-        self._table.upserted_row = row
-        self._table.upserted_on_conflict = on_conflict
-        return self
-
-    def execute(self):
-        return _FakeResponse([self._table.upserted_row])
-
-
-class _FakeTable:
-    def __init__(self, rows):
-        self._rows = rows
-        self.upserted_row = None
-        self.upserted_on_conflict = None
-
-    def select(self, *args, **kwargs):
-        return _FakeSelectQuery(self._rows).select(*args, **kwargs)
-
-    def upsert(self, row, on_conflict=None):
-        return _FakeUpsertQuery(self).upsert(row, on_conflict=on_conflict)
-
-
-class _FakeSupabase:
+class _FakeConn:
     def __init__(self, rows=None):
-        self._table = _FakeTable(rows or [])
+        self._rows = rows or []
+        self.executed = []
 
-    def table(self, _name):
-        return self._table
+    def execute(self, sql, params=()):
+        self.executed.append((sql, params))
+        if "INSERT INTO" in sql:
+            return _FakeCursor(
+                [
+                    {
+                        "game_id": params[1],
+                        "letters": params[2].obj,
+                        "grid_size": params[3],
+                        "score": params[4],
+                        "found_words": params[5].obj,
+                        "played_at": params[6],
+                    }
+                ]
+            )
+        return _FakeCursor(self._rows)
 
 
 def _game(**overrides):
@@ -79,15 +54,15 @@ def _game(**overrides):
 
 
 def test_list_games_returns_empty_when_no_rows():
-    supabase = _FakeSupabase(rows=[])
+    conn = _FakeConn(rows=[])
 
-    games = list_games(supabase, "user-1", limit=50)
+    games = list_games(conn, "user-1", limit=50)
 
     assert games == []
 
 
 def test_list_games_parses_rows():
-    supabase = _FakeSupabase(
+    conn = _FakeConn(
         rows=[
             {
                 "game_id": "game-1",
@@ -100,7 +75,7 @@ def test_list_games_parses_rows():
         ]
     )
 
-    games = list_games(supabase, "user-1", limit=50)
+    games = list_games(conn, "user-1", limit=50)
 
     assert len(games) == 1
     assert games[0].game_id == "game-1"
@@ -110,15 +85,16 @@ def test_list_games_parses_rows():
 
 
 def test_upsert_game_writes_user_scoped_row():
-    supabase = _FakeSupabase()
+    conn = _FakeConn()
     game = _game(game_id="game-2")
 
-    result = upsert_game(supabase, "user-2", game)
+    result = upsert_game(conn, "user-2", game)
 
     assert result.game_id == "game-2"
-    assert supabase._table.upserted_row["user_id"] == "user-2"
-    assert supabase._table.upserted_row["game_id"] == "game-2"
-    assert supabase._table.upserted_on_conflict == "user_id,game_id"
+    sql, params = conn.executed[-1]
+    assert "ON CONFLICT (user_id, game_id)" in sql
+    assert params[0] == "user-2"
+    assert params[1] == "game-2"
 
 
 def test_grid_size_must_be_at_least_two():

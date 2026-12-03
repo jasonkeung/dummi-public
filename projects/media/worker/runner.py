@@ -11,7 +11,9 @@ from threading import Event
 from time import monotonic
 from uuid import uuid4
 
-import httpx
+import psycopg
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from backend.media.config import configured_blob_store
 from backend.media.storage import BlobStore, StorageError
@@ -37,13 +39,13 @@ def execute(queue: MediaQueue, store: BlobStore, job: Job, scratch_root: Path) -
     except (MediaError, StorageError) as exc:
         error = str(exc)
     except Exception as exc:  # noqa: BLE001
-        # Decoder and HTTP exceptions can include private request or media data.
+        # Decoder and database exceptions can include private request or media data.
         error = type(exc).__name__
     try:
         if not queue.finish(job, error):
             log("claim_lost", level=logging.WARNING, **labels)
             return
-    except (httpx.HTTPError, ValueError) as exc:
+    except (psycopg.Error, ValueError) as exc:
         log(
             "job_finish_failed", level=logging.ERROR, error=type(exc).__name__, **labels
         )
@@ -80,7 +82,7 @@ def poll(
                 if shutdown.is_set():
                     break
                 job = queue.claim(worker_id, job_types)
-            except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+            except (psycopg.Error, KeyError, TypeError, ValueError) as exc:
                 log("queue_poll_failed", level=logging.ERROR, error=type(exc).__name__)
                 shutdown.wait(POLL_SECONDS)
                 continue
@@ -111,7 +113,6 @@ def scratch():
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
     shutdown = Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: shutdown.set())
@@ -119,18 +120,9 @@ def main() -> int:
         concurrency = int(os.getenv("MEDIA_WORKER_CONCURRENCY", "1"))
         if not 1 <= concurrency <= 2:
             raise ValueError("MEDIA_WORKER_CONCURRENCY must be 1 or 2")
-        url = httpx.URL(os.environ["SUPABASE_URL"])
-        if (
-            url.scheme != "https"
-            or not url.host
-            or url.userinfo
-            or url.query
-            or url.fragment
-        ):
-            raise ValueError("Invalid Supabase URL")
-        key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
-        if not key.strip():
-            raise ValueError("Missing Supabase service role key")
+        database_url = os.environ["DATABASE_URL"].strip()
+        if not database_url:
+            raise ValueError("Missing DATABASE_URL")
         store = configured_blob_store()
     except (ValueError, KeyError, StorageError) as exc:
         log(
@@ -140,15 +132,17 @@ def main() -> int:
         )
         return 1
     with (
-        httpx.Client(
-            base_url=f"{str(url).rstrip('/')}/rest/v1/",
-            headers={"apikey": key, "Authorization": f"Bearer {key}"},
-            timeout=20,
-        ) as client,
+        ConnectionPool(
+            conninfo=database_url,
+            min_size=1,
+            max_size=concurrency + 2,
+            open=True,
+            kwargs={"row_factory": dict_row, "autocommit": True},
+        ) as pool,
         scratch() as scratch_root,
     ):
         log("worker_started", concurrency=concurrency)
-        poll(MediaQueue(client), store, scratch_root, shutdown, concurrency)
+        poll(MediaQueue(pool), store, scratch_root, shutdown, concurrency)
     log("worker_stopped")
     return 0
 

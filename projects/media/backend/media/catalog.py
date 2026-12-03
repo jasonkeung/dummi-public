@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from typing import Literal
 from uuid import UUID
 
-from supabase import Client
+from psycopg import Connection
 
 MediaType = Literal["video", "image", "audio"]
 AssetStatus = Literal["adopted", "verified"]
@@ -41,27 +41,27 @@ class AssetRegistration:
     sha256: str | None = None
     device_id: UUID | None = None
 
-    def register(self, db: Client, owner_id: UUID) -> dict:
-        rows = (
-            db.rpc(
-                "register_media_asset",
-                {
-                    "p_owner_id": str(owner_id),
-                    "p_storage_key": self.storage_key,
-                    "p_sha256": self.sha256,
-                    "p_filename": self.filename,
-                    "p_media_type": self.media_type,
-                    "p_content_type": self.content_type,
-                    "p_size_bytes": self.size_bytes,
-                    "p_etag": self.etag,
-                    "p_status": self.status,
-                    "p_captured_at": self.captured_at.isoformat()
-                    if self.captured_at
-                    else None,
-                    "p_device_id": str(self.device_id) if self.device_id else None,
-                },
+    def register(self, db: Connection, owner_id: UUID) -> dict:
+        row = db.execute(
+            """
+            SELECT * FROM public.register_media_asset(
+                %s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s::timestamptz, %s::uuid
             )
-            .execute()
-            .data
-        )
-        return rows[0] if isinstance(rows, list) else rows
+            """,
+            (
+                str(owner_id),
+                self.storage_key,
+                self.sha256,
+                self.filename,
+                self.media_type,
+                self.content_type,
+                self.size_bytes,
+                self.etag,
+                self.status,
+                self.captured_at.isoformat() if self.captured_at else None,
+                str(self.device_id) if self.device_id else None,
+            ),
+        ).fetchone()
+        if row is None:
+            raise RuntimeError("register_media_asset returned no row")
+        return dict(row)

@@ -21,6 +21,10 @@ export function assetPath(id) {
   return `/assets/${encodeURIComponent(id)}`;
 }
 
+export function editPath(id) {
+  return `/edits/${encodeURIComponent(id)}`;
+}
+
 export function presignedUrl(value) {
   if (typeof value !== 'string') return null;
   try {

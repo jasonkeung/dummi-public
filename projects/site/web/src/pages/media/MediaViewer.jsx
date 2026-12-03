@@ -3,14 +3,18 @@ import { ChevronLeft, ChevronRight, Download, Film, Images, X } from 'lucide-rea
 import { Button } from './controls';
 import { assetPath, mediaRequest, presignedUrl } from './api';
 import { captureDay, displayDate, readableMetadata } from './format';
+import { useCaptions } from './captions';
+import CaptionsBar from './CaptionsBar';
 import MediaDialog, { MediaDialogClose, MediaDialogTitle } from './MediaDialog';
 
-function AssetPreview({ token, asset, video }) {
+function AssetPreview({ token, asset, video, initialTimeMs }) {
   const [preview, setPreview] = useState(null);
   const [original, setOriginal] = useState(null);
   const [failed, setFailed] = useState(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState(false);
+  const [captionsOn, setCaptionsOn] = useState(false);
+  const captions = useCaptions(token, `${assetPath(asset.id)}/captions`, video && captionsOn);
   const kind = video ? 'proxy' : 'thumbnail';
   const hasPreview = preview !== null;
   const derivative = preview?.derivatives?.[kind];
@@ -61,7 +65,11 @@ function AssetPreview({ token, asset, video }) {
       <div className="mt-4 overflow-hidden rounded-xl bg-(--surface-inverse)">
         {src && !loadFailed ? video ? (
           <video key={src} src={src} controls playsInline preload="auto" aria-label={asset.filename}
-            onError={() => setFailed(src)} className="aspect-video max-h-[55dvh] w-full" />
+            onError={() => setFailed(src)}
+            onLoadedMetadata={(event) => { if (initialTimeMs != null) event.currentTarget.currentTime = initialTimeMs / 1000; }}
+            className="aspect-video max-h-[55dvh] w-full">
+            {captions.trackUrl && <track kind="subtitles" src={captions.trackUrl} srcLang={captions.trackLang} label={captions.trackLang} default />}
+          </video>
         ) : (
           <img src={src} alt={asset.filename} referrerPolicy="no-referrer" onError={() => setFailed(src)} className="aspect-video max-h-[55dvh] w-full object-contain" />
         ) : (
@@ -71,6 +79,11 @@ function AssetPreview({ token, asset, video }) {
           </div>
         )}
       </div>
+      {video && (
+        <CaptionsBar enabled={captionsOn} onToggle={() => setCaptionsOn((value) => !value)}
+          language={captions.language} onLanguageChange={captions.setLanguage}
+          status={captions.status} error={captions.error} />
+      )}
       {(!src || loadFailed || (!original && !video)) && (preview || lookupError) && (
         <Button variant="outline" className="mt-3" onClick={openOriginal} disabled={lookingUp}>Open original</Button>
       )}
@@ -126,7 +139,7 @@ function AssetDetails({ token, asset, devices }) {
   );
 }
 
-export default function MediaViewer({ token, asset, devices, close, previous, next }) {
+export default function MediaViewer({ token, asset, devices, close, previous, next, initialTimeMs }) {
   const video = asset.media_type === 'video';
 
   function navigate(event) {
@@ -151,7 +164,7 @@ export default function MediaViewer({ token, asset, devices, close, previous, ne
           <MediaDialogClose id="media-close-viewer" variant="ghost" size="icon" aria-label="Close viewer"><X aria-hidden="true" /></MediaDialogClose>
         </div>
       </div>
-      <AssetPreview key={`preview-${asset.id}`} token={token} asset={asset} video={video} />
+      <AssetPreview key={`preview-${asset.id}`} token={token} asset={asset} video={video} initialTimeMs={initialTimeMs} />
       <AssetDetails key={`details-${asset.id}`} token={token} asset={asset} devices={devices} />
       <details className="mt-5 border-t border-border pt-3 text-sm text-muted-foreground">
         <summary className="cursor-pointer">Notes</summary>

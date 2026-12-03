@@ -6,25 +6,33 @@ A living creative-direction doc for **Tiny World** short-form videos. Every visu
 - **Target canvas:** Full-bleed vertical `9:16` (`1080×1920`, CSS `540×960` @ 2× DPR).
 - **Zero web chrome in video mode:** No card-inside-a-page borders, no header/footer metadata, no form controls. The world itself *is* the entire screen.
 - **Mobile safe zones:** Keep primary visuals and captions clear of the top status bar (~120 px) and bottom platform UI / right-side action rail (~280 px bottom, ~120 px right in physical pixels).
-- **Hierarchy:** Big hook/moment first, animated world dominates the frame, live trajectory chart sits cleanly integrated (or cuts in full-screen at payoff beats) rather than looking like a dashboard widget.
+- **One focal point at a time:** Avoid dashboard clutter. Use camera framing plus subtle dimming/spotlighting so the viewer's eye always knows the single thing to watch on each beat.
+- **In media res on Frame 0:** Never open on an empty Day 0 screen. Start with live motion already happening (customers swarming, a shop flashing `SOLD OUT!`, or the chart diverging) paired with a crisp 4–6 word top visual hook (e.g., `BUSIEST SHOP = BROKE?`).
 
 ## 2. Camera, Angles & Shot Variety
 Never hold one static wide shot for 20 seconds. Cut and zoom dynamically to match the story beat:
+- **One-character → crowd zoom-out ("Primer trick"):** Explain mechanics through *one* zoomed-in customer first (e.g., hitting `SOLD OUT!` and diverting to a rival), then pull back to the wide street to show 100 customers doing it at once.
 - **Wide / Establishing shot:** Full street view showing all three shops and the crowd walking simultaneously.
-- **Medium shop shot:** Focus on a single shop (e.g., when a shop sets a bold price, runs low on cups, or sells out).
-- **Tight customer close-up:** Zoom in on one specific customer approaching a shop — especially for expressive incidents (happy purchase, hitting `SOLD OUT!` and diverting to a rival, or walking away).
-- **Data / Chart beat:** Pull attention to the live cash trajectory when a crossover or "busiest shop loses money" twist lands.
-- **Cut rhythm:** Aim for a visual angle or framing change every ~2–4 seconds so the frame never feels static.
+- **Medium shop shot:** Focus on a single shop (with the other two dimmed) when it sets a bold price, runs low on cups, or sells out.
+- **Tight customer close-up:** Zoom in on one specific customer approaching a shop for expressive incidents (purchase, diversion, walk-away).
+- **Data / Chart beat:** Spotlight/expand the live cash trajectory when a crossover or "busiest shop loses money" twist lands.
+- **Cut rhythm:** Aim for a visual angle, zoom, or beat change every ~2–3 seconds so the frame never feels static.
 
 ## 3. Captions
-- **One highlighted word at a time:** Display each spoken/active word solo (bold, high-contrast, centered in the safe zone, punchy pop-in) rather than a multi-line subtitle paragraph.
-- **Legibility first:** Thick outline/shadow or high-contrast backing so the word pops cleanly over any background color or camera zoom.
+- **One highlighted word at a time:** Display each spoken/active word solo (or a tight 2-word punch like `SOLD OUT`), large, bold, centered in the safe zone, with a subtle pop-in scale rather than a multi-line subtitle paragraph.
+- **Semantic color-coding:** Match the shop's color when naming a shop; use green for profit/gains and red/amber for `BROKE`, `SOLD OUT`, or traps.
+- **Legibility first:** Heavy dark outline/shadow or high-contrast backing so the word pops cleanly over any background color or camera zoom.
 
 ## 4. Character & World Expressiveness
 - Characters should feel alive and readable at both wide and close-up angles (distinct silhouettes, expressive reactions on purchase/diversion/walk-away, crisp floating callouts like `+$6`, `SOLD OUT!`, `→`).
 - When LLM agents are running the shops, surface their 1-sentence `thought` rationale as a short speech/thought bubble above the shop at key decision moments.
 
-## 5. Style Iteration Loop
+## 5. Audio, Micro-SFX & Ending Pacing
+- **Event-driven micro-SFX:** Auto-trigger lightweight sound effects from `trace.json` events (soft pop on purchase, cash chime on profit, dull buzz on `SOLD OUT!`, subtle whoosh on camera cuts, ticking ramp on fast-forward days).
+- **No outro dead air:** Never fade out or say "thanks for watching." Cut immediately after the final punch word or a 1-rule cliffhanger (*"What happens if we cap daily cups?"*).
+- **Loopable ending:** When possible, phrase the final beat so it flows seamlessly back into the opening hook on rewatch.
+
+## 6. Style Iteration Loop
 Use this loop to continuously sharpen the channel's look and retention:
 1. **Capture:** Render a short test clip (or contact sheet of key frames) with `node projects/tiny-world/render.mjs --max-seconds 6`.
 2. **Critique:** Review on a phone-sized viewport — note what feels "website-y", flat, slow, or hard to read.
@@ -34,4 +42,5 @@ Use this loop to continuously sharpen the channel's look and retention:
 
 ## Iteration Log
 - **v0 (MVP baseline):** Playable Coffee Street sim + deterministic `1080×1920` MP4 exporter (`render.mjs`) with static wide view and multi-word caption bar.
-- **Next up (v1):** Full-bleed phone-video layout (remove web card chrome), dynamic camera system (wide street / medium shop / close-up customer shots), and one-word-at-a-time punch captions.
+- **v1 (Remotion + Three.js 3D Studio):** Full-bleed `1080×1920` phone-video layout in `projects/tiny-world/studio/`, 6 dynamic 3D camera shots (including *in media res* hook, single-customer `SOLD OUT!` diversion close-up, wide crowd sweep, and spotlighted cash chart payoff), and one-word-at-a-time semantic captions.
+- **Next up (v2):** Tune Coffee Street economics / make payoff captions strictly match actual simulation outcomes, tuck character eye depth slightly for cleaner side profiles, and explore voiceover + micro-SFX + next episode concepts.

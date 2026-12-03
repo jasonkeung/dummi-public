@@ -9,3 +9,6 @@ __pycache__/
 .build/
 .DS_Store
 projects/tiny-world/*.mp4
+
+# Tiny World Remotion studio output
+projects/tiny-world/studio/out/

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fbf5e8">
+  <title>Tiny World · Coffee Street</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="brand">TINY WORLD</span>
+      <span id="mode">Scripted strategies</span>
+    </header>
+    <h1>Coffee Street</h1>
+    <p class="lede">Can the busiest coffee shop lose money?</p>
+    <section class="world" aria-label="Animated coffee shops">
+      <div class="sky"><span id="day"></span><span id="visitors"></span></div>
+      <div id="shops"></div>
+      <div id="street" aria-hidden="true"></div>
+      <p id="event" aria-live="polite"></p>
+    </section>
+    <section class="chart">
+      <h2>Cash at close</h2>
+      <p id="scale"></p>
+      <canvas id="chart" role="img" aria-label="Cash by shop over seven days"></canvas>
+      <div id="legend"></div>
+    </section>
+    <div id="caption" class="caption" aria-live="polite"></div>
+    <div class="controls">
+      <button id="play" type="button">Pause</button>
+      <label>Day <input id="seek" type="range" min="0" max="7" value="0"></label>
+      <button id="rerun" type="button">New seed</button>
+      <button id="save" type="button">Export trace</button>
+      <label class="upload">Import trace <input id="load" type="file" accept=".json,application/json"></label>
+    </div>
+    <p id="error" role="alert"></p>
+    <p id="rules"></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,1196 @@
+/* ------------------------------------------------------------------
+   Tiny World · Coffee Street
+   Warm daylight miniature: paper canvas, espresso ink, crisp borders.
+   ------------------------------------------------------------------ */
+
+:root {
+  color-scheme: light;
+
+  --paper: #fbf5e8;
+  --paper-deep: #efe3d0;
+  --paper-raised: #fffdf7;
+  --ink: #2b211a;
+  --ink-soft: #6d5947;
+  --ink-faint: #7d6853;
+  --line: #e2d2b8;
+  --line-strong: #cdba9a;
+  --espresso: #3b2a20;
+  --green: #2f6b46;
+  --red: #97351f;
+  --amber: #9a6a1f;
+
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino,
+    "Book Antiqua", Georgia, serif;
+  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 32px 16px 48px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  background-color: #ece0cb;
+  background-image:
+    radial-gradient(1100px 620px at 50% -12%, #fdf8ec 0%, transparent 62%),
+    radial-gradient(rgba(120, 92, 58, 0.055) 1px, transparent 1px);
+  background-size: auto, 18px 18px;
+  background-attachment: fixed;
+}
+
+main {
+  width: 100%;
+  max-width: 540px;
+  padding: 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 26px 60px -32px rgba(62, 42, 22, 0.5),
+    0 2px 0 rgba(255, 255, 255, 0.7) inset;
+}
+
+/* ---------------------------------------------------------- masthead */
+
+main > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.brand {
+  color: var(--espresso);
+  font-weight: 700;
+}
+
+#mode {
+  min-width: 0;
+  padding: 2px 8px;
+  color: var(--ink-soft);
+  letter-spacing: 0.08em;
+  text-align: right;
+  background: var(--paper-deep);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+h1 {
+  margin: 16px 0 2px;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 7vw, 33px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  color: var(--espresso);
+}
+
+.lede {
+  margin: 0 0 16px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+/* ------------------------------------------------------------- world */
+
+.world {
+  position: relative;
+  overflow: hidden;
+  background: #f7eedd;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset;
+}
+
+.sky {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4d5b52;
+  background:
+    radial-gradient(
+      circle at 86% 18%,
+      rgba(255, 230, 172, 0.85),
+      rgba(255, 230, 172, 0) 68%
+    ),
+    linear-gradient(180deg, #cbe2e3 0%, #e5ecd9 62%, #f6ecda 100%);
+  border-bottom: 1px solid rgba(90, 75, 55, 0.12);
+}
+
+#day,
+#visitors {
+  min-width: 0;
+  padding: 2px 8px;
+  background: rgba(255, 253, 247, 0.6);
+  border: 1px solid rgba(90, 75, 55, 0.16);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  backdrop-filter: blur(2px);
+}
+
+#day {
+  color: var(--espresso);
+}
+
+/* ------------------------------------------------------------- shops */
+
+#shops {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 10px 10px;
+}
+
+.shop-card {
+  --shop-tint: #f0e6d4;
+  --shop-edge: #ddceb6;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 8px 8px;
+  background: var(--paper-raised);
+  border: 1px solid var(--shop-edge);
+  border-radius: 10px;
+  box-shadow:
+    0 2px 0 rgba(70, 45, 25, 0.06),
+    0 1px 0 #fff inset;
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  .shop-card {
+    --shop-tint: color-mix(in srgb, var(--shop-color, #8a6b52) 18%, #fff8ec);
+    --shop-edge: color-mix(in srgb, var(--shop-color, #8a6b52) 30%, #e8dcc8);
+  }
+}
+
+/* Scalloped café awning tinted with the shop colour. */
+.shop-awning {
+  position: relative;
+  height: 18px;
+  margin: 0 -8px 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--shop-color, #8a6b52) 0 10px,
+    var(--shop-tint) 10px 20px
+  );
+  border-radius: 9px 9px 0 0;
+  transition: filter 0.3s ease, opacity 0.3s ease;
+}
+
+.shop-awning::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 10px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 5px 0, var(--shop-color, #8a6b52) 0 5px, transparent 5.5px)
+      0 0 / 20px 10px repeat-x,
+    radial-gradient(circle at 15px 0, var(--shop-tint) 0 5px, transparent 5.5px)
+      0 0 / 20px 10px repeat-x;
+}
+
+.shop-header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.shop-name {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--espresso);
+  overflow-wrap: anywhere;
+}
+
+.shop-agent {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 1px 5px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: var(--shop-tint);
+  border: 1px solid var(--shop-edge);
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  .shop-agent {
+    color: color-mix(in srgb, var(--shop-color, #8a6b52) 78%, #2b211a);
+  }
+}
+
+.shop-sign {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 1px;
+}
+
+.shop-price {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--espresso);
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-cups {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.shop-meter {
+  height: 6px;
+  overflow: hidden;
+  background: #ece0cd;
+  border-radius: 999px;
+  box-shadow: 0 1px 1px rgba(90, 65, 40, 0.08) inset;
+}
+
+.shop-meter-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--shop-color, #8a6b52);
+  border-radius: inherit;
+  transition: width 0.5s cubic-bezier(0.22, 0.8, 0.3, 1), background-color 0.3s ease;
+}
+
+.shop-status {
+  display: inline-block;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 1px 6px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: #f2eadb;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shop-status.is-idle {
+  color: var(--ink-faint);
+  background: #f2eadb;
+}
+
+.shop-status.is-profit {
+  color: var(--green);
+  background: #e5efe3;
+}
+
+.shop-status.is-loss,
+.shop-status.is-sold-out {
+  color: var(--red);
+  background: #f9e4dd;
+}
+
+.shop-cash {
+  margin-top: auto;
+  padding-top: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--espresso);
+  font-variant-numeric: tabular-nums;
+  border-top: 1px dashed rgba(110, 85, 55, 0.22);
+}
+
+/* Sold-out treatment: the awning goes pale, the card recedes. */
+.shop-card.is-sold-out {
+  background: #faf5ea;
+}
+
+.shop-card.is-sold-out .shop-awning {
+  filter: grayscale(0.6);
+  opacity: 0.55;
+}
+
+.shop-card.is-sold-out .shop-name,
+.shop-card.is-sold-out .shop-price {
+  color: var(--ink-soft);
+}
+
+.shop-card.is-sold-out .shop-meter-fill {
+  background: #b9a58b;
+}
+
+.shop-card.is-pulse {
+  z-index: 2;
+  animation: shop-pulse 0.5s ease-out;
+}
+
+@keyframes shop-pulse {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.045) rotate(-0.4deg);
+  }
+  65% {
+    transform: scale(1.01) rotate(0.2deg);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ------------------------------------------------------------ street */
+
+#street {
+  position: relative;
+  height: 112px;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(120, 95, 65, 0.1) 0 1px,
+      transparent 1px 34px
+    ),
+    linear-gradient(180deg, #f4e8d2 0 34px, #e8d7ba 34px 100%);
+  border-top: 1px solid rgba(90, 75, 55, 0.14);
+}
+
+/* Curb shadow. */
+#street::after {
+  content: "";
+  position: absolute;
+  top: 32px;
+  right: 0;
+  left: 0;
+  height: 7px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(90, 70, 40, 0.12), transparent);
+}
+
+/* Dashed centre line. */
+#street::before {
+  content: "";
+  position: absolute;
+  top: 74px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 250, 240, 0.9) 0 16px,
+    transparent 16px 32px
+  );
+}
+
+.walker {
+  --walker-color: #b06a4e;
+  position: absolute;
+  bottom: 16px;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 20px;
+  height: 30px;
+  pointer-events: none;
+  animation: walker-fade 0.3s ease-out both;
+}
+
+/* Ground shadow. */
+.walker::before {
+  content: "";
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  width: 16px;
+  height: 4px;
+  background: rgba(70, 50, 30, 0.18);
+  border-radius: 50%;
+  filter: blur(1px);
+  transform: translateX(-50%);
+}
+
+.walker-head {
+  position: relative;
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  background: #f3cba1;
+  border: 1.5px solid #4a382b;
+  border-radius: 50%;
+}
+
+.walker-body {
+  width: 16px;
+  height: 17px;
+  background: var(--walker-color);
+  border: 1.5px solid #3f2f24;
+  border-radius: 8px 8px 5px 5px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset;
+}
+
+.walker-tag {
+  --tag-bg: #3b2a20;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  padding: 2px 6px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  color: #fff6e4;
+  white-space: nowrap;
+  background: var(--tag-bg);
+  border-radius: 999px;
+  box-shadow: 0 3px 8px rgba(50, 30, 15, 0.25);
+  animation: tag-pop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.walker-tag::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 4px solid transparent;
+  border-top-color: var(--tag-bg);
+  transform: translateX(-50%);
+}
+
+.walker.is-walk .walker-head,
+.walker.is-walk .walker-body {
+  animation: walker-bob 0.45s ease-in-out infinite alternate;
+}
+
+.walker.is-sale .walker-tag {
+  --tag-bg: #2f6b46;
+}
+
+.walker.is-sale .walker-body {
+  background: #3f7d55;
+  animation: walker-hop 0.55s ease-out;
+}
+
+.walker.is-diverted .walker-tag {
+  --tag-bg: #9a6a1f;
+}
+
+.walker.is-diverted .walker-body {
+  background: #b98234;
+}
+
+@keyframes walker-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes walker-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes walker-hop {
+  0% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-7px) scaleY(1.05);
+  }
+  70% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes tag-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* ------------------------------------------------ narration + chart */
+
+#event {
+  min-height: 40px;
+  margin: 0;
+  padding: 10px 12px;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--espresso);
+  background: #fdf7e9;
+  border-top: 1px solid var(--line);
+}
+
+#event:empty {
+  min-height: 0;
+}
+
+/* ------------------------------------------------------------ caption */
+/* Karaoke-style subtitle bar for short-form video. Rendered only when the
+   script actually writes text into it (see `.caption:empty`). */
+
+.caption {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.002em;
+  text-align: center;
+  text-wrap: balance;
+  color: #fff6e6;
+  background: var(--espresso);
+  border: 1px solid #241812;
+  border-radius: 12px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 12px 26px -20px rgba(30, 18, 8, 0.85);
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.caption:empty {
+  display: none;
+}
+
+.caption-word {
+  display: inline-block;
+  margin: 0 -1px;
+  padding: 1px 3px;
+  border-radius: 7px;
+  transition:
+    color 0.12s ease,
+    background-color 0.12s ease;
+}
+
+.caption-word.is-active {
+  color: #241812;
+  background: #f6bb4b;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset;
+}
+
+.chart {
+  margin-top: 14px;
+  padding: 14px 14px 12px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 0 rgba(70, 45, 25, 0.04);
+}
+
+.chart h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--espresso);
+}
+
+#scale {
+  margin: 2px 0 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+#scale:empty {
+  display: none;
+}
+
+#chart {
+  display: block;
+  width: 100%;
+  height: 210px;
+  border-radius: 8px;
+}
+
+#legend {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+#legend:empty {
+  display: none;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 2px 0;
+  font-size: 11px;
+}
+
+.legend-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--shop-color, #8a6b52);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(50, 35, 20, 0.18) inset;
+}
+
+.legend-name {
+  min-width: 0;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.legend-cash {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--espresso);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.legend-delta {
+  flex: none;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.legend-delta.is-pos {
+  color: var(--green);
+  background: #e5efe3;
+}
+
+.legend-delta.is-neg {
+  color: var(--red);
+  background: #f9e4dd;
+}
+
+/* ----------------------------------------------------------- controls */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.controls button,
+.upload {
+  appearance: none;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--paper-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 2px 0 #ded0b9;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.controls button:hover,
+.upload:hover {
+  background: #fff6e8;
+  border-color: #b9a17e;
+}
+
+.controls button:active,
+.upload:active {
+  box-shadow: 0 0 0 #ded0b9;
+  transform: translateY(2px);
+}
+
+.controls button:focus-visible,
+.upload:focus-within,
+#seek:focus-visible {
+  outline: 2px solid #8a6b52;
+  outline-offset: 2px;
+}
+
+#play {
+  color: #fff6e6;
+  background: var(--espresso);
+  border-color: #241812;
+  box-shadow: 0 2px 0 #1c120c;
+}
+
+#play:hover {
+  background: #4a3528;
+  border-color: #241812;
+}
+
+#play:active {
+  box-shadow: 0 0 0 #1c120c;
+}
+
+.controls > label:not(.upload) {
+  display: flex;
+  flex: 1 1 100%;
+  order: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+#seek {
+  flex: 1;
+  min-width: 120px;
+  height: 22px;
+  margin: 0;
+  cursor: pointer;
+  background: transparent;
+  accent-color: var(--espresso);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#seek::-webkit-slider-runnable-track {
+  height: 6px;
+  background: #e6d6bd;
+  border: 1px solid #d3c0a2;
+  border-radius: 999px;
+}
+
+#seek::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  background: var(--espresso);
+  border: 2px solid #fff6e6;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(50, 30, 15, 0.35);
+  -webkit-appearance: none;
+}
+
+#seek::-moz-range-track {
+  height: 6px;
+  background: #e6d6bd;
+  border: 1px solid #d3c0a2;
+  border-radius: 999px;
+}
+
+#seek::-moz-range-progress {
+  height: 6px;
+  background: var(--espresso);
+  border-radius: 999px;
+}
+
+#seek::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: var(--espresso);
+  border: 2px solid #fff6e6;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(50, 30, 15, 0.35);
+}
+
+.upload {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+}
+
+.upload input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------- error + rules */
+
+#error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #7d2b1c;
+  background: #fdece7;
+  border: 1px solid #d99886;
+  border-left-width: 4px;
+  border-radius: 8px;
+}
+
+#error:empty {
+  display: none;
+}
+
+#rules {
+  margin: 18px 0 0;
+  padding-top: 12px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  border-top: 1px dashed var(--line);
+}
+
+#rules:empty {
+  display: none;
+}
+
+::selection {
+  color: #fff6e6;
+  background: #7a5a3f;
+}
+
+/* ------------------------------------------------------------ responsive */
+
+@media (max-width: 430px) {
+  body {
+    padding: 10px 8px 24px;
+    background-size: auto, 14px 14px;
+  }
+
+  main {
+    padding: 14px 12px;
+    border-radius: 16px;
+  }
+
+  #shops {
+    gap: 6px;
+    padding: 10px 8px 8px;
+  }
+
+  .shop-card {
+    padding: 0 6px 7px;
+  }
+
+  .shop-awning {
+    margin-right: -6px;
+    margin-left: -6px;
+  }
+
+  .shop-price {
+    font-size: 17px;
+  }
+
+  .shop-status {
+    padding: 1px 5px;
+    font-size: 8px;
+    letter-spacing: 0.04em;
+  }
+
+  .shop-cups {
+    font-size: 8.5px;
+  }
+
+  .controls button,
+  .upload {
+    flex: 1 1 auto;
+    padding: 8px 9px;
+    font-size: 11.5px;
+    text-align: center;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 360px) {
+  .shop-name {
+    font-size: 11px;
+  }
+
+  .shop-agent {
+    padding: 1px 4px;
+    font-size: 7px;
+    letter-spacing: 0.04em;
+  }
+
+  .shop-price {
+    font-size: 16px;
+  }
+
+  .shop-cups {
+    font-size: 8px;
+  }
+
+  .shop-status {
+    padding: 1px 4px;
+    font-size: 7.5px;
+    letter-spacing: 0;
+  }
+
+  .shop-cash {
+    font-size: 11.5px;
+  }
+}
+
+/* ----------------------------------------------------------- video mode */
+/*
+  9:16 short-form frame. The capture page sets `body.mode-video` and is
+  screenshotted at a fixed 540 × 960 CSS-pixel viewport with DPR 2, which
+  yields 1080 × 1920 vertical video.
+
+  The layout is deliberately fixed-height: every block below is sized so the
+  header, title, world stage, chart card and caption fit inside 960px with no
+  vertical overflow and no scrollbars. The 88px bottom padding reserves the
+  strip where TikTok / Reels / Shorts paint their own UI.
+*/
+
+html:has(body.mode-video) {
+  overflow: hidden;
+}
+
+body.mode-video {
+  width: 540px;
+  height: 960px;
+  min-height: 0;
+  margin: 0;
+  padding: 18px 20px 88px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  overflow: hidden;
+  /* Detached background paint keeps every captured frame identical. */
+  background-attachment: scroll;
+}
+
+body.mode-video main {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+  border-radius: 18px;
+  /* No outer drop shadow: it would clip against the 540 × 960 frame edge. */
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+}
+
+body.mode-video main > header {
+  flex: none;
+  font-size: 10px;
+}
+
+body.mode-video h1 {
+  flex: none;
+  margin: 8px 0 2px;
+  font-size: 30px;
+  line-height: 1.04;
+}
+
+body.mode-video .lede {
+  flex: none;
+  margin: 0 0 8px;
+  font-size: 13.5px;
+}
+
+/* World stage: bounded so a long narration line cannot push the frame. */
+body.mode-video .world {
+  flex: none;
+}
+
+body.mode-video .sky {
+  padding: 6px 10px;
+  font-size: 9px;
+}
+
+body.mode-video #shops {
+  gap: 6px;
+  padding: 9px 9px 7px;
+}
+
+body.mode-video #street {
+  height: 98px;
+}
+
+body.mode-video #event {
+  min-height: 34px;
+  max-height: 66px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+/* Chart card: shorter canvas buys the caption its bottom slot. */
+body.mode-video .chart {
+  flex: none;
+  margin-top: 10px;
+  padding: 12px 12px 10px;
+}
+
+body.mode-video .chart h2 {
+  font-size: 14.5px;
+}
+
+body.mode-video #scale {
+  margin: 1px 0 6px;
+  font-size: 10px;
+}
+
+body.mode-video #chart {
+  height: 124px;
+}
+
+body.mode-video #legend {
+  gap: 3px;
+  margin-top: 7px;
+}
+
+body.mode-video .legend-item {
+  padding: 0;
+  font-size: 10.5px;
+}
+
+/* Caption pinned to the bottom of the card, clear of the platform UI strip.
+   Three lines maximum: an over-long beat clamps with an ellipsis at a clean
+   line boundary instead of pushing the frame past 960px. */
+body.mode-video .caption {
+  display: -webkit-box;
+  flex: none;
+  margin: auto 0 0;
+  padding: 8px 12px;
+  min-height: 40px;
+  max-height: 75px;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* Inline word boxes flow like text (so line clamping stays exact) while the
+   active word still paints a warm highlight. */
+body.mode-video .caption-word {
+  display: inline;
+  padding: 1px 3px;
+}
+
+/* The video-mode display above outranks `.caption:empty`; re-hide the bar
+   when no caption text has been written yet. */
+body.mode-video .caption:empty {
+  display: none;
+}
+
+/* Interactive chrome is not part of the video frame. */
+body.mode-video .controls,
+body.mode-video #error,
+body.mode-video #rules {
+  display: none !important;
+}
+
+/* Deterministic capture: no wall-clock transitions or keyframes, so frame N
+   always paints identically for a given simulation state. */
+body.mode-video *,
+body.mode-video *::before,
+body.mode-video *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* `animation: none` above also removes the keyframe transform that centres a
+   walker tag on its walker; restore it statically. */
+body.mode-video .walker-tag {
+  transform: translate(-50%, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

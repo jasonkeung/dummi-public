@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Film, Images, X } from 'lucide-react';
 import { Button } from './controls';
 import { assetPath, mediaRequest, presignedUrl } from './api';
 import { captureDay, displayDate, readableMetadata } from './format';
 import { useCaptions } from './captions';
 import CaptionsBar from './CaptionsBar';
+import TranscriptPanel from './TranscriptPanel';
 import MediaDialog, { MediaDialogClose, MediaDialogTitle } from './MediaDialog';
 
 function AssetPreview({ token, asset, video, initialTimeMs }) {
@@ -14,6 +15,7 @@ function AssetPreview({ token, asset, video, initialTimeMs }) {
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState(false);
   const [captionsOn, setCaptionsOn] = useState(false);
+  const videoRef = useRef(null);
   const captions = useCaptions(token, `${assetPath(asset.id)}/captions`, video && captionsOn);
   const kind = video ? 'proxy' : 'thumbnail';
   const hasPreview = preview !== null;
@@ -64,7 +66,7 @@ function AssetPreview({ token, asset, video, initialTimeMs }) {
     <>
       <div className="mt-4 overflow-hidden rounded-xl bg-(--surface-inverse)">
         {src && !loadFailed ? video ? (
-          <video key={src} src={src} controls playsInline preload="auto" aria-label={asset.filename}
+          <video key={src} ref={videoRef} src={src} controls playsInline preload="auto" aria-label={asset.filename}
             onError={() => setFailed(src)}
             onLoadedMetadata={(event) => { if (initialTimeMs != null) event.currentTarget.currentTime = initialTimeMs / 1000; }}
             className="aspect-video max-h-[55dvh] w-full">
@@ -84,6 +86,7 @@ function AssetPreview({ token, asset, video, initialTimeMs }) {
           language={captions.language} onLanguageChange={captions.setLanguage}
           status={captions.status} error={captions.error} />
       )}
+      {video && <TranscriptPanel token={token} asset={asset} videoRef={videoRef} />}
       {(!src || loadFailed || (!original && !video)) && (preview || lookupError) && (
         <Button variant="outline" className="mt-3" onClick={openOriginal} disabled={lookingUp}>Open original</Button>
       )}

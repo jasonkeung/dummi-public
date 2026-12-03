@@ -83,7 +83,7 @@ def rebase_utterances_for_clips(
         utterances = utterances_by_asset.get(asset_id, [])
         ordered = sorted(utterances, key=lambda u: (u["start_ms"], u["end_ms"]))
         for utterance in ordered:
-            if exclude_background and utterance.get("background"):
+            if exclude_background and (utterance.get("is_background") or utterance.get("background")):
                 continue
             words = utterance.get("words")
             if words:
@@ -98,7 +98,9 @@ def rebase_utterances_for_clips(
                 end = max(word["end_ms"] for word in within)
                 start = max(start, clip_start)
                 end = min(end, clip_end)
-                text = " ".join(word["text"] for word in within)
+                text = " ".join(
+                    word.get("w") if "w" in word else word["text"] for word in within
+                )
             else:
                 start = max(utterance["start_ms"], clip_start)
                 end = min(utterance["end_ms"], clip_end)
@@ -111,7 +113,7 @@ def rebase_utterances_for_clips(
                 "end_ms": offset + (end - clip_start),
                 "text": text,
             }
-            speaker = utterance.get("speaker")
+            speaker = utterance.get("speaker") or utterance.get("diarization_label")
             if speaker:
                 cue["speaker"] = speaker
             rebased.append(cue)

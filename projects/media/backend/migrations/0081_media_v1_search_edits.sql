@@ -66,6 +66,7 @@ create table public.media_caption_tracks (
   edit_id uuid,
   language text not null check (char_length(btrim(language)) between 2 and 20),
   format text not null default 'vtt' check (format in ('vtt', 'srt')),
+  include_background boolean not null default false,
   content text not null,
   created_at timestamptz not null default now(),
   check ((asset_id is not null) <> (edit_id is not null)),
@@ -74,10 +75,10 @@ create table public.media_caption_tracks (
 );
 
 create unique index media_caption_tracks_asset_unique
-  on public.media_caption_tracks (owner_id, asset_id, language, format)
+  on public.media_caption_tracks (owner_id, asset_id, language, format, include_background)
   where asset_id is not null;
 create unique index media_caption_tracks_edit_unique
-  on public.media_caption_tracks (owner_id, edit_id, language, format)
+  on public.media_caption_tracks (owner_id, edit_id, language, format, include_background)
   where edit_id is not null;
 
 alter table public.media_jobs alter column asset_id drop not null;
@@ -184,5 +185,49 @@ revoke execute on function public.search_media_moments(uuid, text, vector, text,
   from public, anon, authenticated;
 grant execute on function public.search_media_moments(uuid, text, vector, text, uuid, integer)
   to service_role;
+
+create or replace function public.register_media_asset(
+  p_owner_id uuid, p_storage_key text, p_sha256 text, p_filename text,
+  p_media_type text, p_content_type text, p_size_bytes bigint, p_etag text,
+  p_status text, p_captured_at timestamptz, p_device_id uuid
+) returns public.media_assets
+language plpgsql
+set search_path = ''
+as $$
+declare
+  asset public.media_assets;
+begin
+  insert into public.media_assets (
+    owner_id, storage_key, sha256, filename, media_type, content_type,
+    size_bytes, etag, status, captured_at, device_id
+  ) values (
+    p_owner_id, p_storage_key, p_sha256, p_filename, p_media_type, p_content_type,
+    p_size_bytes, p_etag, p_status, p_captured_at, p_device_id
+  ) on conflict do nothing
+  returning * into asset;
+
+  if not found then
+    select a.* into asset
+    from public.media_assets a
+    where a.owner_id = p_owner_id
+      and (a.storage_key = p_storage_key or a.sha256 = p_sha256)
+    order by (a.storage_key = p_storage_key) desc
+    limit 1;
+    if not found or (p_status = 'verified' and (
+      asset.sha256 is distinct from p_sha256
+      or asset.status <> 'verified'
+      or asset.size_bytes <> p_size_bytes
+      or asset.etag <> p_etag
+    )) then
+      raise exception using errcode = '23505', message = 'Media asset conflicts with existing catalog entry';
+    end if;
+  end if;
+
+  insert into public.media_jobs (owner_id, asset_id, job_type)
+  values (asset.owner_id, asset.id, 'extract_metadata'), (asset.owner_id, asset.id, 'generate_proxy')
+  on conflict (owner_id, asset_id, job_type) where asset_id is not null do nothing;
+  return asset;
+end;
+$$;
 
 commit;

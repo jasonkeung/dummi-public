@@ -529,7 +529,7 @@ def _utterances(db, principal: Principal, asset_id: UUID) -> list[dict]:
 def _speech(rows: list[dict], include_background: bool) -> list[dict]:
     if include_background:
         return rows
-    return [row for row in rows if not row.get("background")]
+    return [row for row in rows if not (row.get("is_background") or row.get("background"))]
 
 
 def _source_language(utterances: list[dict]) -> str:
@@ -548,7 +548,7 @@ def _cues_from_utterances(utterances: list[dict]) -> list[dict]:
             "end_ms": utterance["end_ms"],
             "text": utterance["text"],
         }
-        speaker = utterance.get("speaker")
+        speaker = utterance.get("speaker") or utterance.get("diarization_label")
         if speaker:
             cue["speaker"] = speaker
         cues.append(cue)
@@ -637,8 +637,8 @@ def search_media(
             "search_media_moments",
             {
                 "p_owner_id": str(principal.owner_id),
-                "p_query": q,
-                "p_embedding": vector,
+                "p_query_text": q,
+                "p_query_embedding": vector,
                 "p_source_kind": source_kind,
                 "p_asset_id": str(asset_id) if asset_id else None,
                 "p_limit": limit,

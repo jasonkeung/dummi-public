@@ -107,13 +107,9 @@ class MediaQueue:
         }
         if payload:
             row["payload"] = payload
-        self.request(
-            "POST",
-            "media_jobs",
-            params={"on_conflict": "owner_id,asset_id,job_type"},
-            headers={"Prefer": "resolution=ignore-duplicates"},
-            json=[row],
-        )
+        response = self.client.request("POST", "media_jobs", json=[row])
+        if response.status_code != 409:
+            response.raise_for_status()
 
     def replace_utterances(self, job: Job, utterances: list[dict]) -> None:
         self.request(
@@ -135,7 +131,7 @@ class MediaQueue:
                     "asset_id": str(job.asset_id),
                     "start_ms": u["start_ms"],
                     "end_ms": u["end_ms"],
-                    "speaker": u["diarization_label"],
+                    "diarization_label": u["diarization_label"],
                     "confidence": u["confidence"],
                     "is_background": u["is_background"],
                     "language": u["language"],

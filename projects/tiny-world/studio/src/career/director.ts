@@ -1,4 +1,4 @@
-import {BIG_TECH_START_TC, HOP_YEARS} from '../../../career-sim.mjs';
+import {HOP_YEARS, LOYALTY_TAX_YEAR, SIGNING_BONUS, UNICORN_YEAR} from '../../../career-sim.mjs';
 import type {ArchetypeId, CareerTrace} from '../../../career-sim.mjs';
 import type {
   CareerAudioCue, CareerFrameState, CareerManifest, CareerShot, CareerShotId, EngineerFrameState, Vec3,
@@ -18,207 +18,168 @@ export const careerMoney = (value: number, precision = 2) => value >= 1e6
   ? `$${Number((value / 1e6).toFixed(precision))}M`
   : value >= 1e3 ? `$${Math.round(value / 1e3)}K` : `$${Math.round(value)}`;
 
-const voiceBeat = (shot: CareerShot, word: string, lead = 0) => {
-  const match = shot.words.find((entry) => normalize(entry.word).startsWith(word));
+const voiceBeat = (shot: CareerShot, word: string, lead = 2) => {
+  const match = shot.words.find((entry) => normalize(entry.word) === word);
   return match ? shot.startFrame + Math.max(0, match.startFrame - lead) : shot.endFrame;
 };
 
-const hopBeats = (shot: CareerShot) => ['two', 'raises', 'hopper'].map((word) => voiceBeat(shot, word, 2));
-const failureBeat = (shot: CareerShot) => voiceBeat(shot, 'zero', 2);
-const unicornBeat = (shot: CareerShot) => voiceBeat(shot, 'unicorn', 2);
-
 const CAMERAS: Record<CareerShotId, {position: Vec3; lookAt: Vec3; fov: number; dof: number}> = {
-  hook_paradox: {position: [0.8, 5.5, 17.3], lookAt: [0.05, 3.5, 0], fov: 78, dof: 0},
-  archetypes_intro: {position: [-0.8, 2.45, 9.3], lookAt: [-0.3, 1.65, 2.25], fov: 62, dof: 0},
-  hopper_vs_loyal: {position: [-4.6, 2.1, 7.3], lookAt: [-2.4, 1.17, 2.4], fov: 50, dof: 2.3},
-  startup_lottery: {position: [6.35, 2.95, 8.3], lookAt: [4.05, 1.83, 1.3], fov: 58, dof: 3.15},
-  median_vs_mean: {position: [6, 6.9, 15.8], lookAt: [0, 3.3, -0.5], fov: 57, dof: 0},
-  payoff_verdict: {position: [3.7, 6.6, 15.3], lookAt: [0, 3.2, -0.4], fov: 57, dof: 0},
+  hook_paradox: {position: [0.58, 5.9, 15.9], lookAt: [0, 3.2, 0.9], fov: 72, dof: 0},
+  meet_loyal: {position: [-3.3, 1.73, 6.05], lookAt: [-4.02, 1.37, 2.35], fov: 39, dof: 2},
+  meet_hopper: {position: [0.62, 1.84, 6.95], lookAt: [0, 1.38, 2.65], fov: 44, dof: 2},
+  meet_startup: {position: [4.85, 1.86, 6.25], lookAt: [4.08, 1.41, 2.35], fov: 40, dof: 2},
+  gag_loyalty_tax: {position: [-4.3, 2.09, 8.65], lookAt: [-4.2, 1.45, 2.42], fov: 52, dof: 1.65},
+  gag_startup_wipeout: {position: [4.64, 1.79, 6.4], lookAt: [4.13, 1.26, 2.35], fov: 43, dof: 2},
+  unicorn_jackpot: {position: [4.95, 2.86, 8.3], lookAt: [4.15, 2.03, 1.23], fov: 49, dof: 0},
+  final_verdict: {position: [3.7, 6.6, 15.3], lookAt: [0, 3.2, -0.4], fov: 57, dof: 0},
 };
 
-const INTRO_BEATS = ['loyal', 'hopper', 'startup', 'serial'] as const;
+const SFX = {
+  hook_paradox: [['chime', 'yacht', 0.19], ['soldout', 'dead', 0.13]],
+  meet_loyal: [['pop', 'loyal', 0.14]],
+  meet_hopper: [['pop', 'job-hopper', 0.15], ['tick', 'walks', 0.18], ['chime', 'forty-thousand-dollar', 0.24]],
+  meet_startup: [['pop', 'startup', 0.14], ['chime', 'stock', 0.16]],
+  gag_loyalty_tax: [['tick', 'gray', 0.15], ['pop', 'mug', 0.16], ['chime', 'bonus', 0.22]],
+  gag_startup_wipeout: [['soldout', 'cash', 0.21], ['pop', 'worthless', 0.12]],
+  unicorn_jackpot: [['chime', 'public', 0.29], ['whoosh', 'public', 0.26], ['chime', 'jackpot', 0.21]],
+  final_verdict: [['whoosh', 'scoreboard', 0.18], ['chime', 'hopping', 0.19]],
+} as const;
 
 export function getCareerFrameState(trace: CareerTrace, frame: number, manifest: CareerManifest): CareerFrameState {
   const shot = manifest.shots.find(({startFrame, endFrame}) => frame >= startFrame && frame < endFrame)
     ?? manifest.shots[manifest.shots.length - 1];
   const elapsed = frame - shot.startFrame;
   const {id} = shot;
-  const color = (arch: ArchetypeId) => trace.archetypes.find(({id}) => id === arch)!.color;
-  const hops = id === 'hopper_vs_loyal' ? hopBeats(shot) : [];
-  const completedHops = hops.filter((beat) => frame >= beat).length;
-  const failureAge = id === 'startup_lottery' ? frame - failureBeat(shot) : -1;
-  const unicornAge = id === 'startup_lottery' ? frame - unicornBeat(shot) : -1;
-  const failure = failureAge >= 0 && unicornAge < 0;
+  const beat = (word: string) => voiceBeat(shot, word);
+  const wipeout = id === 'gag_startup_wipeout';
+  const jackpot = id === 'unicorn_jackpot';
+  const verdict = id === 'final_verdict';
+  const wide = id === 'hook_paradox' || verdict;
+  const loyaltyGag = id === 'gag_loyalty_tax';
   const unicorn = trace.summary.topUnicorn;
-  const ipo = unicornAge >= 0 && unicorn !== null;
-  const chartShot = id === 'median_vs_mean' || id === 'payoff_verdict';
-  const sunset = chartShot || id === 'startup_lottery';
+  const impactAge = frame - (wipeout ? beat('cash') : jackpot ? beat('public') : shot.endFrame);
+  const broke = wipeout && impactAge >= 0;
+  const ipo = jackpot && impactAge >= 0 && unicorn !== null;
+  const aged = loyaltyGag && frame >= beat('gray');
+  const bonus = careerMoney(SIGNING_BONUS);
+  const hopperMeet = id === 'meet_hopper';
+  const hopperCrossing = smooth((frame - beat('walks')) / 74);
+  const stroll = smooth((elapsed - 74) / 112);
+  const yearByShot: Record<CareerShotId, number> = {
+    hook_paradox: frame >= beat('eight') ? trace.years : 1,
+    meet_loyal: 1,
+    meet_hopper: frame >= beat('two') ? HOP_YEARS[0] : 1,
+    meet_startup: 1,
+    gag_loyalty_tax: LOYALTY_TAX_YEAR,
+    gag_startup_wipeout: LOYALTY_TAX_YEAR,
+    unicorn_jackpot: UNICORN_YEAR,
+    final_verdict: trace.years,
+  };
+  const year = yearByShot[id];
 
-  const introIndex = id === 'archetypes_intro'
-    ? INTRO_BEATS.filter((word) => frame >= voiceBeat(shot, word, 1)).length - 1 : -1;
-  const introArchetype = INTRO_BEATS[introIndex];
-  const introX = [-3.15, -1.05, 1.05, 3.15];
-  const introAge = introArchetype ? frame - voiceBeat(shot, introArchetype, 1) : 0;
-  const introFocus = introArchetype
-    ? lerp(introX[introIndex - 1] ?? -0.3, introX[introIndex], ease(introAge / 22)) : -0.3;
-  const hopProgress = hops.reduce((sum, beat) => sum + ease((frame - beat) / 26), 0);
-  const hopperX = -2.95 + 2.1 * (1 - Math.cos(hopProgress * Math.PI)) / 2 + 0.43 * hopProgress;
-  const hopper = trace.engineers.find(({id}) => id === trace.summary.heroHopperId);
-  const firstHop = (amount: number) => Math.round((amount - BIG_TECH_START_TC) / 1000);
-  // Select a real draw near the opening raise shown on the boulevard.
-  const hopHero = trace.engineers.find((engineer) => engineer.archetype === 'hopper'
-    && engineer.events.some((event) => event.type === 'hop' && event.year === HOP_YEARS[0]
-      && firstHop(event.amount ?? 0) === 45)) ?? hopper;
-  const firstRaise = (hopHero?.events.find((event) => event.type === 'hop')?.amount ?? BIG_TECH_START_TC)
-    - BIG_TECH_START_TC;
-  const hopAge = completedHops ? frame - hops[completedHops - 1] : -1;
-
-  const failedEngineer = trace.engineers.find((engineer) => engineer.archetype === 'startup'
-    && engineer.events.some((event) => event.type === 'fail'));
-  const lineup = [
-    {archetype: 'loyal', hero: trace.summary.heroLoyalId},
-    {archetype: 'hopper', hero: hopHero?.id},
-    {archetype: 'startup', hero: failure ? failedEngineer?.id : unicorn?.engineerId},
-    {archetype: 'serial', hero: trace.engineers.find(({archetype}) => archetype === 'serial')?.id},
-  ] as const;
-
-  const engineers: EngineerFrameState[] = lineup.map(({archetype, hero}, index) => {
-    const lottery = id === 'startup_lottery' && archetype === 'startup';
-    const hopping = id === 'hopper_vs_loyal' && archetype === 'hopper';
-    const walking = id !== 'archetypes_intro' && !lottery;
-    const stride = walking ? frame * (hopping ? 0.36 : 0.22) + index * 2.3 : 0;
-    let x = [-4.15, -1.65, 3.65, 5.35][index] + (walking ? Math.sin(frame / 53 + index) * 0.48 : 0);
-    let z = 2.25 + 0.22 * Math.sin(frame / 33 + index);
-    if (hopping) {
-      x = hopperX;
-      z = 2.9;
-    }
-    if (id === 'archetypes_intro') {
-      x = introX[index];
-      z = 2.8;
-    }
-    if (id === 'startup_lottery' && archetype === 'serial') x = 6.75;
-    if (lottery) {
-      x = 3.77;
-      z = 2.35;
-    }
-    const callout = lottery && ipo ? `+${careerMoney(unicorn.payout, 1)} IPO!`
-      : lottery && failure && failedEngineer ? '$0 WIPED'
-      : hopping && completedHops === 1 && hopAge < 32 ? `+${careerMoney(firstRaise)} HOP` : undefined;
-    const reaction = lottery && ipo ? Math.sin(Math.PI * smooth(unicornAge / 20))
-      : lottery && failure ? -smooth(failureAge / 9)
-      : callout ? Math.sin(Math.PI * smooth(hopAge / 22)) : 0;
-    return {
-      id: hero ?? archetype, archetype, color: color(archetype), position: [x, 0.14, z],
-      facing: hopping ? 0.6 - Math.sin(hopProgress * Math.PI) * 0.65 : lottery ? 0.31 : index % 2 ? -0.28 : 0.3,
-      stride, reaction, callout,
-    };
+  const engineer = (archetype: ArchetypeId, fields: Partial<EngineerFrameState>): EngineerFrameState => ({
+    id: archetype, archetype,
+    color: trace.archetypes.find((entry) => entry.id === archetype)!.color,
+    position: [0, 0.14, 2.35], facing: 0, stride: 0, reaction: 0, visualState: 'fresh', prop: 'none',
+    ...fields,
+  });
+  const loyal = engineer('loyal', {
+    id: trace.summary.heroLoyalId,
+    position: [loyaltyGag ? -4.43 : -4.08 + (wide ? Math.sin(frame / 42) * 0.32 : 0), 0.14, 2.43],
+    facing: loyaltyGag ? 0.23 : 0.15,
+    stride: wide ? frame * 0.19 + 1 : 0,
+    visualState: aged || verdict ? 'aged' : 'fresh',
+    reaction: aged ? -smooth((frame - beat('gray')) / 14) : verdict ? -1 : 0,
+    prop: 'mug',
+    callout: loyaltyGag && frame >= beat('mug') ? '5-YR MUG...' : undefined,
+  });
+  const hopper = engineer('hopper', {
+    id: trace.summary.heroHopperId,
+    position: [
+      hopperMeet ? lerp(-4.04, -0.06, hopperCrossing)
+        : loyaltyGag ? lerp(-5.4, -1.93, stroll) : -0.45 + Math.sin(frame / 40) * 0.6,
+      0.14, loyaltyGag ? 2.69 : 2.65,
+    ],
+    facing: hopperMeet ? 0.2 + 0.54 * Math.sin(Math.PI * hopperCrossing)
+      : loyaltyGag ? 0.39 + 0.28 * Math.sin(stroll * Math.PI) : -0.12,
+    stride: frame * (hopperMeet || loyaltyGag ? 0.32 : 0.23),
+    visualState: 'rich',
+    prop: 'bonus_bag',
+    reaction: hopperMeet ? Math.sin(Math.PI * smooth((frame - beat('forty-thousand-dollar')) / 22)) * 0.54 : 0,
+    callout: hopperMeet && frame >= beat('forty-thousand-dollar') ? `+${bonus} BONUS`
+      : loyaltyGag && elapsed >= 127 ? `+${bonus}!` : undefined,
+  });
+  const startup = engineer('startup', {
+    id: (jackpot ? trace.summary.heroUnicornId : trace.summary.heroBrokeStartupId) ?? 'startup',
+    position: [3.89 + (wide ? Math.sin(frame / 51) * 0.38 : 0), 0.14, 2.4],
+    facing: wipeout ? 0.12 : 0.27,
+    stride: wide ? frame * 0.23 + 3 : 0,
+    visualState: ipo ? 'unicorn' : broke ? 'broke' : 'fresh',
+    prop: ipo ? 'cash_burst' : broke ? 'worthless_box' : 'equity_paper',
+    reaction: broke ? -smooth((impactAge + 6) / 13)
+      : ipo ? Math.sin(Math.PI * smooth(impactAge / 31)) * 0.9 + Math.max(0, Math.sin(impactAge / 8)) * 0.16
+      : 0,
+    callout: broke ? '$0 PAPER' : undefined,
   });
 
   const base = CAMERAS[id];
-  let position = base.position;
-  let lookAt = base.lookAt;
-  let focus = lookAt;
-  let roll = 0;
-  if (id === 'archetypes_intro') {
-    position = [introFocus * 0.77, 2.45, 9.3 - ease(elapsed / 35) * 1.55];
-    lookAt = [introFocus * 0.82, 1.65, 2.25];
-    if (introIndex >= 0 && frame >= voiceBeat(shot, 'thirty')) {
-      const reveal = ease((frame - voiceBeat(shot, 'thirty')) / 27);
-      position = blend(position, [0.1, 2.7, 10.1], reveal);
-      lookAt = blend(lookAt, [0, 1.65, 2.35], reveal);
-    }
-  } else if (id === 'hopper_vs_loyal') {
-    const loyal = ease((frame - voiceBeat(shot, 'loyal', 2)) / 30);
-    position = blend([hopperX - 1.35, 2.15, 7.3], [-5.1, 2.25, 7.5], loyal);
-    lookAt = blend([hopperX, 1.17, 2.75], engineers[0].position, loyal);
-    lookAt[1] = 1.22;
-    focus = lookAt;
-  } else if (id === 'startup_lottery') {
-    const punch = ease(unicornAge / 21);
-    position = blend(position, [5.85, 2.68, 7.6], punch);
-    lookAt = blend(lookAt, [4.08, 1.83, 1.35], punch);
-    focus = [3.77, 1.56, 2.35];
-    if (ipo) {
-      const kick = unicornAge < 7 ? Math.cos(unicornAge * 1.25) * (1 - unicornAge / 7) ** 2 : 0;
-      roll = (3.5 + 2.4 * kick) * Math.PI / 180;
-    }
+  let {position, lookAt} = base;
+  let focus: Vec3 = [startup.position[0], broke ? 1.37 : 1.64, startup.position[2] + 0.26];
+  const focusOn = ({position: [x, , z]}: EngineerFrameState): Vec3 => [x, 1.59, z + 0.25];
+  if (hopperMeet) {
+    const x = hopper.position[0];
+    position = [x + base.position[0], base.position[1], base.position[2]];
+    lookAt = [x + base.lookAt[0], base.lookAt[1], base.lookAt[2]];
+    focus = focusOn(hopper);
+  } else if (loyaltyGag) {
+    position = [position[0] + stroll * 1.10, position[1], position[2] + stroll * 0.6];
+    lookAt = [lookAt[0] + stroll * 1.03, lookAt[1], lookAt[2]];
+    focus = [lookAt[0], 1.45, 2.83];
+  } else if (id === 'meet_loyal') {
+    focus = focusOn(loyal);
   }
 
-  // Local easing adds parallax during beats. The asymptotic dolly keeps even
-  // the longest establishing shot moving without overrunning the subject.
-  const creep = 0.24 * (1 - Math.exp(-elapsed / 116));
+  const kick = ipo && impactAge < 7 ? Math.cos(impactAge * 1.25) * (1 - impactAge / 7) ** 2 : 0;
+  const roll = jackpot ? (3.5 + 2.4 * kick) * Math.PI / 180 : 0;
+  // Ease toward the subject throughout each shot, with an extra push on the IPO.
+  const creep = 0.24 * (1 - Math.exp(-elapsed / 116)) + (ipo ? ease(impactAge / 25) * 0.045 : 0);
   position = blend(position, lookAt, creep);
   const direction = lookAt.map((v, i) => v - position[i]);
   const focusDistance = focus.reduce((dot, v, i) => dot + (v - position[i]) * direction[i], 0)
     / Math.hypot(...direction);
 
-  const word = [...shot.words].reverse().find((w) => elapsed >= w.startFrame && elapsed < w.endFrame);
-  const spoken = word?.word.split(' ') ?? [];
-  const wordProgress = word ? (elapsed - word.startFrame) / Math.max(1, word.endFrame - word.startFrame) : 0;
-  const chunk = Math.floor(wordProgress * spoken.length);
+  const word = shot.words.find((entry) => elapsed >= entry.startFrame && elapsed < entry.endFrame);
   const wordKey = normalize(word?.word ?? '');
   let captionColor = '#fff5dd';
-  if (/lost|zero|last|stalls|wiped/.test(wordKey)) captionColor = '#ff927d';
-  else if (/unicorn|wealth|raises|highest|winner|^\$10/.test(wordKey)) captionColor = '#e0ff7c';
-  else if (/serial/.test(wordKey)) captionColor = color('serial');
-  else if (/hopper|hopping|^hop$/.test(wordKey)) captionColor = color(introArchetype === 'serial' ? 'serial' : 'hopper');
-  else if (/loyal/.test(wordKey)) captionColor = color('loyal');
-  else if (/startup|bet/.test(wordKey)) captionColor = color(introArchetype === 'serial' ? 'serial' : 'startup');
-
-  const averageAt = voiceBeat(shot, 'average', 2);
-  const middleAt = voiceBeat(shot, 'middle', 2);
-  const meanAt = voiceBeat(shot, 'mean', 2);
-  const meanMix = id === 'median_vs_mean'
-    ? smooth((frame - averageAt) / 18) * (1 - smooth((frame - middleAt) / 18))
-    : id === 'payoff_verdict' ? smooth((frame - meanAt) / 18) : 0;
-  const mode = id === 'median_vs_mean' && frame >= averageAt && frame < middleAt
-    || id === 'payoff_verdict' && frame >= meanAt ? 'mean' : 'median';
-
-  let year = trace.years;
-  if (id === 'archetypes_intro') year = 1;
-  if (id === 'hopper_vs_loyal' && frame < voiceBeat(shot, '$1')) year = HOP_YEARS[completedHops - 1] ?? 1;
-  if (id === 'startup_lottery') year = ipo ? unicorn.year
-    : failure ? failedEngineer?.events.find(({type}) => type === 'fail')?.year ?? 4 : 1;
+  if (/dead|last|brutal|worthless|cost/.test(wordKey)) captionColor = '#ff927d';
+  else if (/job-hopper|^hop|bonus|rich|raise/.test(wordKey)) captionColor = hopper.color;
+  else if (/yacht|jackpot|million|lucky|public/.test(wordKey)) captionColor = '#ffdf86';
+  else if (/loyal|lifer/.test(wordKey)) captionColor = loyal.color;
+  else if (/startup|gambler|equity/.test(wordKey)) captionColor = startup.color;
 
   return {
-    shot: id, camera: {position, lookAt, fov: base.fov, roll, dofStrength: base.dof, focusDistance},
-    engineers, year, years: trace.years, sunset,
-    introLabel: introArchetype && frame < voiceBeat(shot, 'thirty')
-      ? trace.archetypes.find(({id}) => id === introArchetype)?.label : undefined,
-    hook: id === 'hook_paradox' || id === 'payoff_verdict',
-    caption: word ? {
-      word: spoken[chunk], color: captionColor,
-      age: (wordProgress * spoken.length - chunk) * (word.endFrame - word.startFrame) / spoken.length,
-    } : undefined,
+    shot: id, frame, camera: {position, lookAt, fov: base.fov, roll, dofStrength: base.dof, focusDistance},
+    engineers: wide ? [loyal, hopper, startup] : loyaltyGag ? [loyal, hopper]
+      : hopperMeet ? [hopper] : id === 'meet_loyal' ? [loyal] : [startup],
+    year, years: trace.years, sunset: wipeout || jackpot || verdict,
+    introLabel: id === 'meet_loyal' ? 'Loyal Lifer' : hopperMeet ? 'Job-Hopper'
+      : id === 'meet_startup' ? 'Startup Gambler' : undefined,
+    hook: id === 'hook_paradox' || verdict,
+    caption: word ? {word: word.word, color: captionColor, age: elapsed - word.startFrame} : undefined,
+    loftSign: ipo ? 'ipo' : broke ? 'shutdown' : 'normal',
     ipoSign: ipo ? `IPO +${careerMoney(unicorn.payout, 1)}!` : undefined,
-    chart: {mode, meanMix, opacity: id === 'payoff_verdict' ? 1 : chartShot ? ease((elapsed + 1) / 19) : 0},
+    impactAge,
+    chart: {opacity: verdict ? smooth((frame - beat('scoreboard') + 18) / 34) : 0},
   };
 }
 
-export function getCareerAudioCues(trace: CareerTrace, manifest: CareerManifest): CareerAudioCue[] {
-  const cues: CareerAudioCue[] = [];
-  for (const shot of manifest.shots) {
-    const add = (kind: 'whoosh' | 'pop' | 'soldout' | 'chime' | 'tick', frame: number, volume: number) => {
-      if (frame < shot.endFrame) cues.push({id: `${shot.id}-${kind}-${frame}`, frame, src: `audio/sfx/${kind}.wav`, volume});
-    };
-    if (shot.startFrame > 0) add('whoosh', shot.startFrame, 0.11);
-    if (shot.id === 'archetypes_intro') {
-      for (const word of INTRO_BEATS) add('pop', voiceBeat(shot, word, 1), 0.12);
-    }
-    if (shot.id === 'hopper_vs_loyal') {
-      for (const beat of hopBeats(shot)) add('tick', beat, 0.16);
-      add('chime', voiceBeat(shot, '$1', 1), 0.15);
-    }
-    if (shot.id === 'startup_lottery') {
-      if (trace.summary.failureRateStartup > 0) add('soldout', failureBeat(shot), 0.17);
-      if (trace.summary.topUnicorn) add('chime', unicornBeat(shot), 0.3);
-    }
-    if (shot.id === 'median_vs_mean') {
-      add('whoosh', voiceBeat(shot, 'average', 2), 0.18);
-      add('tick', voiceBeat(shot, 'middle', 2), 0.18);
-    }
-    if (shot.id === 'payoff_verdict') add('chime', voiceBeat(shot, 'mean', 2), 0.17);
-  }
-  return cues.sort((a, b) => a.frame - b.frame);
+export function getCareerAudioCues(manifest: CareerManifest): CareerAudioCue[] {
+  return manifest.shots.flatMap((shot) => {
+    const cue = (kind: string, frame: number, volume: number): CareerAudioCue => ({
+      id: `${shot.id}-${kind}-${frame}`, frame, src: `audio/sfx/${kind}.wav`, volume,
+    });
+    const narrationCues = SFX[shot.id].map(([kind, word, volume]) => cue(kind, voiceBeat(shot, word), volume))
+      .filter(({frame}) => frame < shot.endFrame);
+    return shot.startFrame > 0 ? [cue('whoosh', shot.startFrame, 0.11), ...narrationCues] : narrationCues;
+  });
 }

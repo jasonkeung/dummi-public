@@ -1,19 +1,18 @@
 import {AbsoluteFill} from 'remotion';
 import type {CareerTrace} from '../../../career-sim.mjs';
 import {careerMoney} from './director';
-import type {CareerFrameState, ChartMode} from './types';
+import type {CareerFrameState} from './types';
 
-const FONT = 'Arial, Helvetica, sans-serif';
 const CREAM = '#fff5dd';
 const CHART_WIDTH = 920;
-const CHART_HEIGHT = 715;
-const X0 = 34;
-const X1 = 568;
-const BASELINE = 622;
+const CHART_HEIGHT = 788;
+const START_X = 38;
+const END_X = 548;
+const BASELINE = 695;
 
 const pill = {
   color: CREAM,
-  background: '#171c2aeb',
+  background: '#171c2af5',
   border: '2px solid #fff4d541',
   borderRadius: 999,
   fontWeight: 900,
@@ -24,7 +23,6 @@ const pill = {
 type Point = [number, number];
 
 function curve(points: Point[]) {
-  // Midpoint control handles keep every segment monotone between yearly samples.
   const [first, ...rest] = points;
   return rest.reduce((path, [x, y], i) => {
     const [prevX, prevY] = points[i];
@@ -33,88 +31,57 @@ function curve(points: Point[]) {
   }, `M ${first[0]} ${first[1]}`);
 }
 
-function labelLayout(series: {id: string; y: number}[]) {
-  const labels = [...series].sort((a, b) => a.y - b.y).map((s) => ({...s}));
-  for (let i = 0; i < labels.length; i++) {
-    labels[i].y = Math.max(105, labels[i].y, i > 0 ? labels[i - 1].y + 61 : 0);
-  }
-  for (let i = labels.length - 1; i >= 0; i--) {
-    labels[i].y = Math.min(labels[i].y, i < labels.length - 1 ? labels[i + 1].y - 61 : 585);
-  }
-  return new Map(labels.map(({id, y}) => [id, y]));
-}
-
-function WealthChart({trace, chart}: {trace: CareerTrace; chart: CareerFrameState['chart']}) {
-  const {opacity, mode, meanMix} = chart;
+function WealthChart({trace, opacity}: {trace: CareerTrace; opacity: number}) {
   if (!opacity) return null;
-  const maxWealth = Math.max(...trace.yearly.flatMap((year) => trace.archetypes.flatMap(({id}) => [
-    year[id].median, year[id].mean,
-  ])));
-  const yFor = (value: number) => BASELINE - value / Math.max(1, maxWealth) * 497;
-  const endpoint = (id: typeof trace.archetypes[number]['id'], mode: ChartMode) => trace.yearly[trace.years][id][mode];
-  const layout = (mode: ChartMode) => labelLayout(trace.archetypes.map(({id}) => ({id, y: yFor(endpoint(id, mode))})));
-  const medianLabels = layout('median');
-  const meanLabels = layout('mean');
-  const series = trace.archetypes.map(({id, short, color}) => {
+  const maxWealth = Math.max(1, ...trace.yearly.flatMap((year) => trace.archetypes.map(({id}) => year[id].median)));
+  const yFor = (value: number) => BASELINE - value / maxWealth * 540;
+  const series = trace.archetypes.map(({id, label, color}) => {
     const points = trace.yearly.map((year, i): Point => [
-      X0 + (X1 - X0) * i / trace.years,
-      yFor(year[id].median + (year[id].mean - year[id].median) * meanMix),
+      START_X + (END_X - START_X) * i / trace.years, yFor(year[id].median),
     ]);
-    const result = meanMix < 0.5 ? 'median' : 'mean';
-    return {
-      id, short, color, points,
-      dot: points[trace.years][1],
-      label: (result === 'mean' ? meanLabels : medianLabels).get(id)!,
-      value: endpoint(id, result),
-    };
+    const y = points[trace.years][1];
+    return {id, label: id === 'startup' ? 'Startup' : label, color, points, y, labelY: y,
+      value: trace.yearly[trace.years][id].median};
+  }).sort((a, b) => a.y - b.y);
+  series.forEach((line, i) => {
+    if (i > 0) line.labelY = Math.max(line.labelY, series[i - 1].labelY + 53);
   });
-
-  // Let the curves cross unobstructed while the labels trade places.
-  const labelOpacity = Math.min(1, Math.abs(meanMix - 0.5) * 5 + 0.08);
-  const average = mode === 'mean';
+  const lucky = trace.summary.topUnicorn;
   return (
     <div style={{
-      position: 'absolute', width: CHART_WIDTH, height: CHART_HEIGHT, top: 683, left: 36,
-      opacity, transform: `translateY(${(1 - opacity) * 28}px)`,
-      borderRadius: 38, overflow: 'hidden', boxSizing: 'border-box',
-      background: 'linear-gradient(145deg, #24283af5, #101523fa 72%)',
-      boxShadow: '0 24px 70px #08092185, inset 0 0 0 2px #f7e6bf36',
+      position: 'absolute', width: CHART_WIDTH, height: CHART_HEIGHT, top: 620, left: 36,
+      opacity, transform: `translateY(${(1 - opacity) * 55}px) scale(${0.87 + 0.13 * opacity})`,
+      borderRadius: 38, overflow: 'hidden',
+      background: 'linear-gradient(145deg, #24283afa, #101523 72%)',
+      boxShadow: '0 26px 78px #0809219c, inset 0 0 0 2px #f7e6bf36',
     }}>
+      {lucky && (
+        <div style={{
+          ...pill, position: 'absolute', top: 30, right: 33, color: '#ffdf86', borderColor: '#f6c47290',
+          background: '#342818', fontSize: 26, padding: '10px 18px',
+        }}>
+          ★ 1 LUCKY GUY: {careerMoney(lucky.finalWealth, 1)}
+        </div>
+      )}
       <svg width={CHART_WIDTH} height={CHART_HEIGHT} style={{position: 'absolute', inset: 0}}>
-        <line x1={X0} x2={X1} y1={BASELINE} y2={BASELINE}
+        <line x1={START_X} x2={END_X} y1={BASELINE} y2={BASELINE}
           stroke="#cdbac57d" strokeWidth={2} strokeDasharray="9 10" />
-        <text x={X0} y={BASELINE + 41} fill="#e1d5df" fontSize={24} fontWeight={800}>$0 START</text>
-        {series.map((line) => (
-          <g key={line.id}>
-            <path d={curve(line.points)} stroke={line.color} strokeWidth={9} fill="none" strokeLinecap="round" />
-            <path d={`M ${X1} ${line.dot} C ${X1 + 18} ${line.dot}, ${X1 + 25} ${line.label}, ${X1 + 46} ${line.label}`}
-              opacity={labelOpacity * 0.74} stroke={line.color} strokeWidth={2.2} fill="none" />
-            <circle cx={X1} cy={line.dot} r={8} fill={line.color} stroke="#151a29" strokeWidth={2.5} />
+        <text x={START_X} y={BASELINE + 40} fill="#e1d5df" fontSize={24} fontWeight={800}>YEAR 0</text>
+        <text x={END_X} y={BASELINE + 40} fill="#e1d5df" textAnchor="end" fontSize={24} fontWeight={800}>
+          YEAR {trace.years}
+        </text>
+        {series.map(({id, label, color, points, y, labelY, value}) => (
+          <g key={id}>
+            <path d={curve(points)} fill="none" stroke={color} strokeWidth={10} strokeLinecap="round" />
+            <circle cx={END_X} cy={y} r={8} fill={color} />
+            <text x={END_X + 15} y={labelY + 12} fill={color} fontSize={36} fontWeight={900}>{label}</text>
+            <rect x={777} y={labelY - 23} width={116} height={46} rx={23} fill={color} />
+            <text x={835} y={labelY + 9} fill="#15202a" textAnchor="middle" fontSize={26} fontWeight={900}>
+              {careerMoney(value)}
+            </text>
           </g>
         ))}
       </svg>
-      <div style={{
-        ...pill, position: 'absolute', left: 32, top: 26, padding: '10px 19px',
-        background: average ? '#ffdb91' : '#cce0ff', color: '#222033',
-        fontSize: 28, letterSpacing: 1.1, boxShadow: 'none',
-      }}>
-        {average ? 'AVERAGE · MEAN' : 'MEDIAN · TYPICAL'}
-      </div>
-      {series.map((line) => (
-        <div key={line.id} style={{
-          position: 'absolute', top: line.label, left: X1 + 54, transform: 'translateY(-50%)',
-          display: 'flex', alignItems: 'center', gap: 12, fontWeight: 900, fontSize: 36,
-          color: line.color, opacity: labelOpacity, whiteSpace: 'nowrap',
-        }}>
-          {line.short}
-          <span style={{
-            background: line.color, color: '#151b29', borderRadius: 999,
-            padding: '5px 13px', fontVariantNumeric: 'tabular-nums', fontSize: 34,
-          }}>
-            {careerMoney(line.value)}
-          </span>
-        </div>
-      ))}
     </div>
   );
 }
@@ -122,38 +89,40 @@ function WealthChart({trace, chart}: {trace: CareerTrace; chart: CareerFrameStat
 export function CareerHUD({state, trace}: {state: CareerFrameState; trace: CareerTrace}) {
   const {caption, chart, hook, introLabel} = state;
   const age = caption?.age ?? 0;
-  const scale = age < 3 ? 0.91 + age * 0.045 : 1 + 0.045 * Math.max(0, 1 - (age - 3) / 5);
-  const chartShot = chart.opacity > 0;
+  const scale = 1 - 0.1 * Math.max(0, 1 - age / 3) + 0.035 * Math.max(0, 1 - Math.abs(age - 3) / 5);
+  const captionSize = Math.min(84, 1380 / (caption?.word.length || 1));
   return (
-    <AbsoluteFill style={{fontFamily: FONT, pointerEvents: 'none'}}>
+    <AbsoluteFill style={{fontFamily: 'Arial, Helvetica, sans-serif', pointerEvents: 'none'}}>
       <AbsoluteFill style={{background: 'linear-gradient(#121a2f38, transparent 26%, transparent 68%, #10152757)'}} />
       <div style={{...pill, position: 'absolute', left: 36, top: 132, padding: '12px 19px', fontSize: 28, letterSpacing: 1.4}}>
-        {[`YEAR ${state.year}`, ' / ', state.years].join('')}
+        YEAR {state.year} / {state.years}
       </div>
       {hook && (
         <div style={{
-          ...pill, position: 'absolute', top: 130, left: 282, right: 124,
-          textAlign: 'center', padding: '12px 16px', fontSize: 37, letterSpacing: -0.5,
+          ...pill, position: 'absolute', top: 130, left: 262, right: 124,
+          textAlign: 'center', padding: '12px 16px', fontSize: 37, letterSpacing: 0.2,
           borderColor: '#f6c472', background: '#211d2b',
         }}>
-          STARTUPS WIN ON AVERAGE?
+          1 YACHT. 29 BROKE?
         </div>
       )}
-      <WealthChart chart={chart} trace={trace} />
+      {chart.opacity > 0 && <AbsoluteFill style={{background: '#121726', opacity: chart.opacity * 0.44}} />}
+      <WealthChart opacity={chart.opacity} trace={trace} />
       {introLabel && (
         <div style={{
-          ...pill, position: 'absolute', left: '50%', top: 1018, transform: 'translateX(-50%)',
-          textTransform: 'uppercase', fontSize: 34, letterSpacing: 1.6, padding: '12px 24px',
+          ...pill, position: 'absolute', left: '50%', top: 1250, transform: 'translateX(-50%)',
+          color: state.engineers[0].color, textTransform: 'uppercase',
+          fontSize: 36, letterSpacing: 1.6, padding: '12px 24px',
         }}>
           {introLabel}
         </div>
       )}
       {caption && (
         <div style={{
-          position: 'absolute', left: 30, right: 118, top: chartShot ? 542 : state.shot === 'startup_lottery' ? 1474 : 1352, textAlign: 'center',
-          color: caption.color, fontSize: 84, fontWeight: 900, letterSpacing: -1.5, lineHeight: 1.1,
-          whiteSpace: 'nowrap', textTransform: 'uppercase', transform: `scale(${scale})`,
-          paintOrder: 'stroke fill', WebkitTextStroke: '9px #11101d',
+          position: 'absolute', left: 36, right: 124, top: state.shot === 'final_verdict' ? 485 : 1470,
+          textAlign: 'center', color: caption.color, fontSize: captionSize, fontWeight: 900,
+          letterSpacing: -1.5, lineHeight: 1.1, whiteSpace: 'nowrap', textTransform: 'uppercase',
+          transform: `scale(${scale})`, paintOrder: 'stroke fill', WebkitTextStroke: '9px #11101d',
           textShadow: '0 12px 22px #090813a6',
         }}>
           {caption.word}

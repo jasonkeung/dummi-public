@@ -1,8 +1,13 @@
 /**
- * Tiny World Episode 2 — "Startup Equity vs. Big Tech"
+ * Tiny World Episode 2 — "Career Equity" (60-second character-driven edition)
  *
  * Deterministic, zero-dependency career-wealth simulation:
- *   120 software engineers (30 per archetype) × 8 years.
+ *   90 software engineers (30 per archetype) × 8 years.
+ *
+ * Three instantly recognizable human archetypes:
+ *   loyal   — Loyal Lifer:    one Big Tech tower, steady 5–6% raises, never leaves
+ *   hopper  — Job-Hopper:     a new Big Tech tower every 2 years, +17–22% + $40k
+ *   startup — Startup Gambler: smaller paycheck, 22% savings, one 4-year equity bet
  *
  * Every number in the episode is a pure function of `seed`. There is no
  * `Math.random()` anywhere — a seeded Mulberry32 PRNG drives every draw, so the
@@ -18,70 +23,80 @@ export const YEARS = 8
 export const COHORT_SIZE = 30
 export const INDEX_RETURN = 0.07
 
-/** Starting total compensation for both Big Tech paths. */
+/** Starting total comp for both Big Tech paths. */
 export const BIG_TECH_START_TC = 210_000
 /** Starting cash comp for a single seed/Series-A bet. */
 export const STARTUP_START_TC = 150_000
-/** Starting cash comp for a serial startup hopper. */
-export const SERIAL_START_TC = 165_000
 
 export const BIG_TECH_SAVINGS_RATE = 0.32
 export const STARTUP_SAVINGS_RATE = 0.22
-export const SERIAL_SAVINGS_RATE = 0.24
 
-export const SIGNING_BONUS = 35_000
+/** Cash bonus paid on every Big Tech hop. */
+export const SIGNING_BONUS = 40_000
+/** The Job-Hopper walks across the street in years 2, 4 and 6. */
 export const HOP_YEARS = [2, 4, 6]
+
+/** Loyal raises drift inside 5–6% a year — the "safe" cost-of-living bump. */
+export const LOYAL_RAISE_RANGE = [0.05, 0.06]
+/** Every hop is a 17–22% comp jump on top of the signing bonus. */
+export const HOP_RAISE_RANGE = [0.17, 0.22]
+/** Years 2/3, 4/5, 6/7 sit between hops; comp ticks up a little. */
+export const BETWEEN_HOP_RAISE_RANGE = [0.025, 0.035]
+
+/** The Loyal Lifer's five-year-mug beat, and the year the scene spotlights. */
+export const LOYALTY_TAX_YEAR = 5
+/** A single unicorn IPO lands in year six — the story's fixed third act. */
+export const UNICORN_YEAR = 6
 
 /**
  * Exit tiers are stratified so every 30-person cohort samples the stated
- * power-law distribution: 65% dead equity, 24% modest exit, 8% strong exit,
+ * power-law distribution: 63% dead equity, 23% modest exit, 10% strong exit,
  * 3% unicorn.
  *
- * 30 × (0.65, 0.24, 0.08, 0.03) = 19.5 / 7.2 / 2.4 / 0.9 tickets, so the
- * whole-engineer quotas are 19 dead / 7 modest / 3 strong / 1 unicorn. The
- * strong tier keeps the 0.4 remaining engineer: rounding the 8% tail down to
- * 2 would hide the exact tail the episode is about, and it costs nothing —
- * 19 of 30 engineers still lose everything, and the median startup bettor is
- * still a dead ticket.
- *
- * Which engineer lands in which tier, the payout inside the tier, and the
- * resolution year are all seeded, so medians/means still move with the seed.
+ * 30 × (0.633, 0.233, 0.1, 0.033) = 19 / 7 / 3 / 1 tickets, so 19 of our 30
+ * startup gamblers lose everything and exactly one hits the jackpot. That is
+ * the story: two out of three startups run out of cash.
  */
 export const STARTUP_TIERS = [
   { id: 'fail', quota: 19, min: 0, max: 0 },
   { id: 'modest', quota: 7, min: 180_000, max: 420_000 },
   { id: 'strong', quota: 3, min: 1_100_000, max: 2_200_000 },
-  { id: 'unicorn', quota: 1, min: 7_500_000, max: 11_500_000 },
+  { id: 'unicorn', quota: 1, min: 8_500_000, max: 11_500_000 },
+]
+
+/**
+ * Shutdown years for the 19 dead tickets. Equity vests over four years, so
+ * nothing resolves before year 4; the bag guarantees at least one wipeout in
+ * year 5 (the scene spotlights that engineer) and a couple of late deaths.
+ */
+const FAIL_RESOLUTION_YEARS = [
+  4, 4, 4, 4, 4, 4, 4, 4,
+  5, 5, 5, 5, 5,
+  6, 6, 6, 6,
+  7, 7,
 ]
 
 export const ARCHETYPES = [
   {
     id: 'loyal',
-    label: 'Loyal Big Tech',
+    label: 'Loyal Lifer',
     short: 'Loyal',
     color: '#5b8cff',
     blurb: 'One tower, eight steady years',
   },
   {
     id: 'hopper',
-    label: 'Big Tech Hopper',
+    label: 'Job-Hopper',
     short: 'Hopper',
     color: '#52e58c',
     blurb: 'A new tower every two years',
   },
   {
     id: 'startup',
-    label: 'Startup Bet',
+    label: 'Startup Gambler',
     short: 'Startup',
     color: '#ff8a75',
-    blurb: 'All the equity in one rocket',
-  },
-  {
-    id: 'serial',
-    label: 'Serial Hopper',
-    short: 'Serial',
-    color: '#f5b042',
-    blurb: 'A new startup every two years',
+    blurb: 'One equity bet, four-year vest',
   },
 ]
 
@@ -167,12 +182,19 @@ function countEvents(events, year, types) {
   return events.filter((event) => event.year <= year && types.includes(event.type)).length
 }
 
+function lerpRange([min, max], unit) {
+  return min + unit * (max - min)
+}
+
+const TOWER_NAMES = ['Tower A', 'Tower B', 'Tower C', 'Tower D']
+
 // ---------------------------------------------------------------------------
 // Archetype simulations
 // ---------------------------------------------------------------------------
 
+/** Loyal Lifer: same desk, same tower, same mug for eight years. */
 function simulateLoyal(random) {
-  const growth = 0.05 + random() * 0.01
+  const growth = lerpRange(LOYAL_RAISE_RANGE, random())
   const yearlyWealth = [0]
   const events = []
   let comp = BIG_TECH_START_TC
@@ -195,10 +217,11 @@ function simulateLoyal(random) {
   return { yearlyWealth, events, cashWealth: round(wealth) }
 }
 
-const TOWER_NAMES = ['Tower A', 'Tower B', 'Tower C', 'Tower D']
-
+/** Job-Hopper: a new tower every two years, and a bonus bag each time. */
 function simulateHopper(random) {
-  const jumps = HOP_YEARS.map(() => 0.17 + random() * 0.05)
+  const jumps = HOP_YEARS.map(() => lerpRange(HOP_RAISE_RANGE, random()))
+  const between = HOP_YEARS.map(() => lerpRange(BETWEEN_HOP_RAISE_RANGE, random()))
+  let betweenIndex = 0
   const yearlyWealth = [0]
   const events = []
   let comp = BIG_TECH_START_TC
@@ -217,12 +240,13 @@ function simulateHopper(random) {
         label: `Hops to ${TOWER_NAMES[hopIndex + 1]} for ${formatCompact(comp)} + ${formatCompact(bonus)} signing`,
       })
     } else if (year > 1) {
-      comp *= 1.03
+      const raise = between[Math.min(betweenIndex++, between.length - 1)]
+      comp *= 1 + raise
       events.push({
         year,
         type: 'raise',
         amount: round(comp),
-        label: `Year ${year}: 3% raise to ${formatCompact(comp)}`,
+        label: `Year ${year}: ${(raise * 100).toFixed(1)}% raise to ${formatCompact(comp)}`,
       })
     } else {
       events.push({
@@ -240,14 +264,23 @@ function simulateHopper(random) {
   return { yearlyWealth, events, cashWealth: round(wealth) }
 }
 
-/** Build the 30 startup tickets: shuffled tiers + a resolution year + payout. */
+/**
+ * Build the 30 startup tickets: a shuffled tier bag (19 fail / 7 modest /
+ * 3 strong / 1 unicorn) and a shuffled shutdown-year bag for the dead ones.
+ */
 function startupTickets(seed) {
   const tierBag = []
   for (const tier of STARTUP_TIERS) {
     for (let i = 0; i < tier.quota; i++) tierBag.push(tier)
   }
   const random = engineerRandom(seed, 10_000)
-  return shuffle(tierBag, random)
+  const failYears = shuffle(FAIL_RESOLUTION_YEARS, random)
+
+  let failIndex = 0
+  return shuffle(tierBag, random).map((tier) => ({
+    tier,
+    shutdownYear: tier.id === 'fail' ? failYears[failIndex++] : undefined,
+  }))
 }
 
 function drawPayout(tier, random) {
@@ -257,19 +290,26 @@ function drawPayout(tier, random) {
   return Math.round((tier.min + random() * span) / 1000) * 1000
 }
 
-function simulateStartup(random, tier) {
+/** Startup Gambler: smaller paycheck, one four-year vest, one lottery ticket. */
+function simulateStartup(random, ticket) {
   const yearlyWealth = [0]
   const events = []
-  let base = STARTUP_START_TC
+  const { tier } = ticket
+  // A little cohort spread so the 30 startup lines are not one flat ribbon.
+  let base = STARTUP_START_TC * (1 + (random() - 0.5) * 0.06)
+  const growth = 0.035 + random() * 0.01
   let wealth = 0
-  // Seed / Series-A outcomes cluster at the four-year vesting cliff, with a
-  // thin tail that drags out to year seven. `u^4` puts ~71% of exits in year 4.
   const timing = random()
-  const resolutionYear = 4 + Math.floor(timing ** 4 * 4) // Years 4–7
+  const resolutionYear = tier.id === 'fail'
+    ? ticket.shutdownYear
+    : tier.id === 'unicorn'
+      ? UNICORN_YEAR
+      // Seed / Series-A exits cluster at the four-year cliff with a thin tail.
+      : 4 + Math.floor(timing ** 4 * 4) // Years 4–7
   const payout = drawPayout(tier, random)
 
   for (let year = 1; year <= YEARS; year++) {
-    if (year > 1) base *= 1.04
+    if (year > 1) base *= 1 + growth
     wealth = wealth * (1 + INDEX_RETURN) + base * STARTUP_SAVINGS_RATE
 
     if (year === resolutionYear) {
@@ -277,7 +317,7 @@ function simulateStartup(random, tier) {
         events.push({
           year,
           type: 'fail',
-          label: `Year ${year}: shutdown — equity vests to ${formatCompact(0)}`,
+          label: `Year ${year}: out of cash — equity vests to ${formatCompact(0)}`,
         })
       } else {
         wealth += payout
@@ -288,64 +328,6 @@ function simulateStartup(random, tier) {
           label: tier.id === 'unicorn'
             ? `Year ${year}: unicorn IPO — ${formatCompact(payout)} net equity`
             : `Year ${year}: ${tier.id} exit — ${formatCompact(payout)} net equity`,
-        })
-      }
-    }
-
-    yearlyWealth.push(round(wealth))
-  }
-
-  return { yearlyWealth, events, cashWealth: round(wealth) }
-}
-
-/** Serial tickets are smaller: 2-year partial vesting minus exercise friction. */
-function drawSerialTicket(random) {
-  const roll = random()
-  let gross
-  if (roll < 0.6) gross = 0
-  else if (roll < 0.9) gross = 40_000 + random() * 100_000
-  else if (roll < 0.99) gross = 200_000 + random() * 250_000
-  else gross = 900_000 + random() * 700_000
-  // Half vested after two years, then ~15% lost to exercise / AMT friction.
-  return Math.round((gross * 0.5 * 0.85) / 1000) * 1000
-}
-
-function simulateSerial(random) {
-  const yearlyWealth = [0]
-  const events = []
-  let base = SERIAL_START_TC
-  let wealth = 0
-  // Two early tickets are banked; the third ride only lands sometimes, which
-  // is why serial hoppers own 2–3 half-vested tickets instead of a full one.
-  const thirdTicket = random() < 0.65
-
-  for (let year = 1; year <= YEARS; year++) {
-    const isHop = HOP_YEARS.includes(year)
-    if (isHop) base *= 1.08
-    wealth = wealth * (1 + INDEX_RETURN) + base * SERIAL_SAVINGS_RATE
-
-    if (isHop) {
-      events.push({
-        year,
-        type: 'hop',
-        amount: round(base),
-        label: `Jumps to startup ${HOP_YEARS.indexOf(year) + 2} at ${formatCompact(base)}`,
-      })
-      const hasTicket = year !== HOP_YEARS[HOP_YEARS.length - 1] || thirdTicket
-      const net = hasTicket ? drawSerialTicket(random) : 0
-      if (net > 0) {
-        wealth += net
-        events.push({
-          year,
-          type: 'exit',
-          amount: net,
-          label: `Year ${year}: half-vested ticket clears ${formatCompact(net)}`,
-        })
-      } else {
-        events.push({
-          year,
-          type: 'fail',
-          label: `Year ${year}: old startup's equity is worthless`,
         })
       }
     }
@@ -372,8 +354,7 @@ function buildEngineers(seed) {
 
       if (archetype.id === 'loyal') simulation = simulateLoyal(random)
       else if (archetype.id === 'hopper') simulation = simulateHopper(random)
-      else if (archetype.id === 'startup') simulation = simulateStartup(random, tickets[i])
-      else simulation = simulateSerial(random)
+      else simulation = simulateStartup(random, tickets[i])
 
       const id = `${archetype.id}-${String(i + 1).padStart(2, '0')}`
       engineers.push({
@@ -464,6 +445,12 @@ export function runCareerSim(seed = 42) {
   const startupFailures = startupCohort.filter((engineer) =>
     engineer.events.some((event) => event.type === 'fail'))
 
+  // The scene spotlights one gambler who got wiped out in year five: pick the
+  // first year-five casualty (engineers are ordered, so this is deterministic).
+  const brokeInYearFive = startupCohort.find((engineer) =>
+    engineer.events.some((event) => event.type === 'fail' && event.year === LOYALTY_TAX_YEAR))
+    ?? startupFailures[0]
+
   return {
     version: 1,
     seed,
@@ -489,6 +476,7 @@ export function runCareerSim(seed = 42) {
       heroHopperId: pickHero(byArchetype('hopper')).id,
       heroLoyalId: pickHero(byArchetype('loyal')).id,
       heroUnicornId: top ? top.engineer.id : null,
+      heroBrokeStartupId: brokeInYearFive ? brokeInYearFive.id : null,
     },
   }
 }

@@ -142,15 +142,22 @@ function Tower({x, emerald = false}: {x: number; emerald?: boolean}) {
       <Block at={[0, 0.72, 1.16]} size={[1.46, 1.2, 0.2]} color="#253a54" />
       <Block at={[0, 0.72, 1.274]} size={[0.055, 1.2, 0.025]} color="#a8cbda" />
       <Block at={[0, 1.47, 1.24]} size={[2.85, 0.16, 0.82]} color={metal} />
-      <Sign at={[0, 1.95, 1.12]} width={2.91} texture={sign} />
+      <Sign at={[0, 2.42, 1.12]} width={2.91} texture={sign} />
     </group>
   );
 }
 
-function Loft({ipoSign}: {ipoSign?: string}) {
+function Loft({state}: {state: CareerFrameState}) {
+  const {loftSign, ipoSign, impactAge} = state;
   const brick = useMemo(bricks, []);
   const sign = useMemo(() => plaque('STARTUP LOFT', '#ffe1a3', '#382435'), []);
+  const shutdown = useMemo(() => plaque('OUT OF CASH', '#ffafa1', '#491c29'), []);
   const ipo = useMemo(() => ipoSign ? plaque(ipoSign, '#ffe287', '#52233d') : null, [ipoSign]);
+  const launching = loftSign === 'ipo';
+  const flash = impactAge < 27 && Math.floor(impactAge / 5) % 2 === 0;
+  const flight = Math.max(0, impactAge - 4);
+  const height = launching ? flight * 0.016 + flight ** 2 * 0.00155 : 0;
+
   return (
     <group position={[4.2, 0, -0.75]}>
       <Block at={[0, 1.39, 0]} size={[3.45, 2.57, 2.75]} map={brick} />
@@ -160,24 +167,41 @@ function Loft({ipoSign}: {ipoSign?: string}) {
         <Block key={y} at={[-0.22, y, 1.46]} size={[1.8, 0.12, 0.045]} color="#596e81" />
       ))}
       <Block at={[1.29, 0.82, 1.41]} size={[0.49, 1.44, 0.13]} color="#c59057" />
-      <Sign at={[0, 2.14, 1.39]} width={3.12} texture={ipo ?? sign} lit={ipo !== null} />
+      {loftSign === 'shutdown' ? (
+        <Sign at={[-0.20, 2.46, 1.51]} width={1.52} texture={shutdown} lit={flash} />
+      ) : (
+        <Sign at={[0, 2.29, 1.40]} width={3.12} texture={ipo ?? sign} lit={launching && (flash || impactAge >= 27)} />
+      )}
       <Block at={[0.57, 2.94, 0.13]} size={[0.94, 0.25, 0.82]} color="#594653" />
-      <group position={[0.57, 3.09, 0.14]} rotation={[0, 0, -0.17]}>
-        <mesh position={[0, 0.45, 0]}>
-          <capsuleGeometry args={[0.18, 0.61, 4, 12]} />
-          <meshStandardMaterial color="#f0ddaa" />
-        </mesh>
-        <mesh position={[0, 0.93, 0]}>
-          <coneGeometry args={[0.19, 0.38, 12]} />
-          <meshStandardMaterial color="#f16f60" />
-        </mesh>
-        <Block at={[0, 0.22, 0]} size={[0.65, 0.16, 0.12]} color="#e56866" />
-        <mesh position={[0, 0.57, 0.164]}>
-          <cylinderGeometry args={[0.101, 0.101, 0.07, 16]} />
-          <meshBasicMaterial color={ipo ? new Color(2.1, 1.6, 0.65) : '#638ba3'} />
-        </mesh>
-        {ipo && <Block at={[0, -0.02, 0]} size={[0.2, 0.21, 0.19]} color="#ffe4a0" glow="#ffb24c" />}
-      </group>
+      {height < 14 && (
+        <group position={[0.57 + height * 0.15, 3.09 + height, 0.14]} rotation={[0, 0, -0.17]}>
+          <mesh position={[0, 0.45, 0]}>
+            <capsuleGeometry args={[0.18, 0.61, 4, 12]} />
+            <meshStandardMaterial color="#f0ddaa" />
+          </mesh>
+          <mesh position={[0, 0.93, 0]}>
+            <coneGeometry args={[0.19, 0.38, 12]} />
+            <meshStandardMaterial color="#f16f60" />
+          </mesh>
+          <Block at={[0, 0.22, 0]} size={[0.65, 0.16, 0.12]} color="#e56866" />
+          <mesh position={[0, 0.57, 0.164]}>
+            <cylinderGeometry args={[0.101, 0.101, 0.07, 16]} />
+            <meshBasicMaterial color={ipo ? new Color(2.1, 1.6, 0.65) : '#638ba3'} />
+          </mesh>
+          {launching && (
+            <>
+              <mesh position={[0, -0.27, 0]} rotation={[0, 0, Math.PI]}>
+                <coneGeometry args={[0.18, 0.65 + Math.sin(impactAge * 1.6) * 0.17, 12]} />
+                <meshBasicMaterial color={new Color(3, 0.8, 0.16)} toneMapped={false} />
+              </mesh>
+              <mesh position={[0, -0.12, 0]} rotation={[0, 0, Math.PI]}>
+                <coneGeometry args={[0.112, 0.37, 10]} />
+                <meshBasicMaterial color={new Color(4, 2.6, 1.1)} toneMapped={false} />
+              </mesh>
+            </>
+          )}
+        </group>
+      )}
     </group>
   );
 }
@@ -249,94 +273,347 @@ function shadowTexture() {
   });
 }
 
-const SKIN = ['#dca179', '#996347', '#efbe91', '#b97c57'];
-const HAIR = ['#45313e', '#2c2230', '#703c33', '#36282d'];
+const COMPLEXIONS = {loyal: '#dca179', hopper: '#996347', startup: '#efbe91'};
+const HAIR = {loyal: '#45313e', hopper: '#24202c', startup: '#703c33'};
+const SIDES = [-1, 1];
 
-function Engineer({engineer, index, shadow}: {
-  engineer: EngineerFrameState; index: number; shadow: CanvasTexture;
-}) {
-  const {color, callout, reaction, facing, position, stride} = engineer;
-  const walk = stride === 0 ? 0 : Math.sin(stride);
-  const jump = Math.max(0, reaction);
-  const slump = Math.min(0, reaction);
-  const badge = useMemo(
-    () => callout ? plaque(callout, slump < 0 || callout.startsWith('$0') ? '#ffb1a2' : '#e5ff96') : null,
-    [callout, slump < 0],
+function Orb({at, size, color}: {at: Vec3; size: Vec3; color: string}) {
+  return (
+    <mesh position={at} scale={size}>
+      <sphereGeometry args={[1, 16, 10]} />
+      <meshStandardMaterial color={color} roughness={0.76} />
+    </mesh>
   );
-  const ipo = callout?.includes('IPO');
-  const badgePosition: Vec3 = ipo
-    ? [position[0] + 1.0, position[1] + 0.92, position[2] + 0.23]
-    : [position[0], position[1] + 1.8 + jump * 0.45, position[2] + 0.23];
-  const badgeWidth = ipo ? 1.67 : 1.48;
-  const skin = SKIN[index % SKIN.length];
-  const hair = HAIR[index % HAIR.length];
+}
+
+function Shades({dark}: {dark: boolean}) {
+  const frame = dark ? '#141e2e' : '#2c2a36';
+  return (
+    <group position={[0, -0.004, 0.264]}>
+      <Block at={[0, 0.012, 0.009]} size={[0.085, 0.028, 0.035]} color={frame} />
+      {SIDES.map((side) => (
+        <group key={side} position={[side * 0.122, 0, 0]} rotation={[0, side * 0.17, 0]}>
+          {dark ? (
+            <>
+              <Block at={[0, 0, 0.007]} size={[0.198, 0.11, 0.03]} color={frame} />
+              <Block at={[0.032, 0.027, 0.024]} size={[0.079, 0.012, 0.009]} color="#7592a9" />
+            </>
+          ) : SIDES.map((edge) => (
+            <group key={edge}>
+              <Block at={[0, edge * 0.054, 0]} size={[0.19, 0.019, 0.026]} color={frame} />
+              <Block at={[edge * 0.088, 0, 0]} size={[0.017, 0.10, 0.026]} color={frame} />
+            </group>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function Crown() {
+  const gold = '#ffbf40';
+  return (
+    <group position={[0, 0.315, -0.025]} rotation={[0.09, 0, -0.12]}>
+      <mesh>
+        <cylinderGeometry args={[0.248, 0.222, 0.13, 12]} />
+        <meshStandardMaterial color={gold} emissive="#a74d12" emissiveIntensity={0.48} metalness={0.42} roughness={0.25} />
+      </mesh>
+      {Array.from({length: 6}, (_, i) => {
+        const angle = i * Math.PI / 3;
+        return (
+          <group key={i} position={[Math.sin(angle) * 0.203, 0.108, Math.cos(angle) * 0.203]}>
+            <mesh rotation={[0, angle, 0]}>
+              <coneGeometry args={[0.13, i % 2 ? 0.19 : 0.25, 4]} />
+              <meshStandardMaterial color="#ffd966" emissive="#c5782a" emissiveIntensity={0.49} metalness={0.35} roughness={0.28} />
+            </mesh>
+            <Orb at={[0, 0.105, 0]} size={[0.034, 0.034, 0.034]} color="#fff4ba" />
+          </group>
+        );
+      })}
+      <mesh position={[0, 0.023, 0.24]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.074, 0.074, 0.029]} />
+        <meshBasicMaterial color="#ff676b" />
+      </mesh>
+    </group>
+  );
+}
+
+function Face({engineer, skin, frame}: {engineer: EngineerFrameState; skin: string; frame: number}) {
+  const {archetype, visualState} = engineer;
+  const aged = visualState === 'aged';
+  const broke = visualState === 'broke';
+  const unicorn = visualState === 'unicorn';
+  const startup = archetype === 'startup';
+  const darkGlasses = archetype === 'hopper' || unicorn;
+  const hair = aged ? '#b8bcc4' : HAIR[archetype];
+  const blink = frame % 103 > 98 ? 0.23 : 1;
   return (
     <>
-      <mesh position={[position[0] + 0.16, position[1] + 0.005, position[2] - 0.12]}
+      <Orb at={[0, 0, 0]} size={[0.301, 0.318, 0.263]} color={skin} />
+      {SIDES.map((side) => <Orb key={side} at={[side * 0.284, -0.035, 0]} size={[0.053, 0.073, 0.053]} color={skin} />)}
+      <mesh position={[0, 0.1, -0.026]} scale={[1.035, 0.75, 0.94]}>
+        <sphereGeometry args={[0.308, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.65]} />
+        <meshStandardMaterial color={hair} roughness={0.91} />
+      </mesh>
+      {startup && !unicorn ? [-2, -1, 0, 1, 2].map((spike) => (
+        <mesh key={spike} position={[spike * 0.089, 0.313 - Math.abs(spike) * 0.023, spike % 2 ? 0.033 : -0.036]}
+          rotation={[spike % 2 ? 0.35 : -0.23, 0, -spike * 0.32 - 0.17]}>
+          <coneGeometry args={[0.087, 0.20 + (spike + 2) * 0.017, 5]} />
+          <meshStandardMaterial color={hair} roughness={0.89} />
+        </mesh>
+      )) : !unicorn && (
+        <mesh position={[-0.077, 0.224, 0.163]} scale={[0.21, 0.066, 0.089]} rotation={[0.14, -0.11, 0.22]}>
+          <sphereGeometry args={[1, 16, 10]} />
+          <meshStandardMaterial color={hair} />
+        </mesh>
+      )}
+      <Orb at={[0.008, -0.067, 0.264]} size={[0.047, 0.048, 0.048]} color={skin} />
+      {!darkGlasses && SIDES.map((side) => {
+        const eyeHeight = (aged ? 0.027 : startup ? 0.064 : 0.052) * blink;
+        const irisY = broke ? side * 0.020 + Math.sin(frame / 5) * 0.008 : -0.002;
+        return (
+          <group key={side} position={[side * 0.112, -0.014, 0.24]}>
+            <Orb at={[0, 0, 0.009]} size={[0.061, eyeHeight, 0.025]} color="#fff1d9" />
+            <Orb at={[broke ? side * 0.026 : 0.008, irisY * blink, 0.031]}
+              size={[0.024, Math.min(eyeHeight, 0.032), 0.012]} color="#251b2c" />
+            <mesh position={[0, aged ? 0.042 : 0.09, 0.007]} rotation={[0, 0, side * (broke ? -0.38 : aged ? 0.17 : -0.14)]}>
+              <boxGeometry args={[0.10, 0.026, 0.025]} />
+              <meshStandardMaterial color={hair} />
+            </mesh>
+          </group>
+        );
+      })}
+      {(darkGlasses || archetype === 'loyal') && <Shades dark={darkGlasses} />}
+      {startup && !broke ? (
+        <>
+          <Orb at={[0, -0.151, 0.221]} size={[0.103, 0.057, 0.030]} color="#5d283d" />
+          <Orb at={[0, -0.129, 0.244]} size={[0.078, 0.017, 0.013]} color="#fff4dd" />
+        </>
+      ) : (
+        <mesh position={[aged || broke ? 0 : 0.045, aged || broke ? -0.204 : -0.125, 0.215]}
+          scale={[1, 0.46, 1]} rotation={[0, 0, aged || broke ? 0.39 : Math.PI + 0.6]}>
+          <torusGeometry args={[0.073, 0.013, 8, 20, Math.PI * 0.78]} />
+          <meshBasicMaterial color="#4d2839" />
+        </mesh>
+      )}
+      {unicorn && <Crown />}
+    </>
+  );
+}
+
+function HandProp({prop, aged}: {prop: EngineerFrameState['prop']; aged: boolean}) {
+  const isMug = prop === 'mug';
+  const isPaper = prop === 'equity_paper';
+  const isBag = prop === 'bonus_bag';
+  const mark = useMemo(() => {
+    if (isMug) return plaque(aged ? '5-YR MUG' : 'COFFEE', '#253655', '#fff1db');
+    if (isPaper) return plaque('EQUITY!', '#542b1b', '#ffd776');
+    if (isBag) return plaque('+$40K', '#e4ffb4', '#163d37');
+    return null;
+  }, [aged, isBag, isMug, isPaper]);
+  if (!mark) return null;
+  if (isMug) {
+    return (
+      <group position={[0.019, 0.022, 0.065]}>
+        <mesh>
+          <cylinderGeometry args={[0.104, 0.098, 0.178, 16]} />
+          <meshStandardMaterial color="#fff1db" roughness={0.31} />
+        </mesh>
+        <mesh position={[0, 0.09, 0]}>
+          <cylinderGeometry args={[0.087, 0.087, 0.005, 16]} />
+          <meshStandardMaterial color="#635041" />
+        </mesh>
+        <mesh position={[0.111, 0, 0]}>
+          <torusGeometry args={[0.052, 0.016, 8, 14]} />
+          <meshStandardMaterial color="#fff1db" />
+        </mesh>
+        <Sign at={[0, 0, 0.105]} width={0.189} texture={mark} />
+      </group>
+    );
+  }
+  if (isBag) {
+    return (
+      <group position={[0.016, -0.166, 0.033]}>
+        <mesh position={[0, 0.138, 0]}>
+          <torusGeometry args={[0.074, 0.018, 8, 16]} />
+          <meshStandardMaterial color="#153832" />
+        </mesh>
+        <Block at={[0, 0, 0]} size={[0.417, 0.245, 0.149]} color="#248954" />
+        <Block at={[0, 0.08, 0.088]} size={[0.40, 0.033, 0.023]} color="#66e5a0" />
+        <Sign at={[0, -0.026, 0.08]} width={0.36} texture={mark} />
+      </group>
+    );
+  }
+  return (
+    <group position={[-0.124, 0.106, 0.081]} rotation={[0, -0.07, 0.14]}>
+      <Block at={[0, 0, 0]} size={[0.376, 0.27, 0.022]} color="#ffdc68" glow="#c78323" />
+      <Sign at={[0, 0.016, 0.015]} width={0.355} texture={mark} />
+      {[-0.047, -0.073].map((y) => (
+        <Block key={y} at={[0, y, 0.015]} size={[0.22, 0.008, 0.005]} color="#a46924" />
+      ))}
+    </group>
+  );
+}
+
+function MovingBox() {
+  const label = useMemo(() => plaque('DESK STUFF', '#3c291f', '#ddb182'), []);
+  return (
+    <group position={[0.52, 0.164, 0.055]} rotation={[0, -0.19, 0]}>
+      <Block at={[0, 0, 0]} size={[0.51, 0.32, 0.40]} color="#aa704b" />
+      <Block at={[0, 0.164, 0]} size={[0.53, 0.027, 0.42]} color="#c58d5d" />
+      <Block at={[0, 0.182, 0]} size={[0.084, 0.008, 0.42]} color="#edc58e" />
+      <Sign at={[0, -0.036, 0.203]} width={0.40} texture={label} />
+      <Block at={[0, 0.077, 0.202]} size={[0.15, 0.044, 0.009]} color="#58372a" />
+    </group>
+  );
+}
+
+function CashBurst({age}: {age: number}) {
+  return (
+    <group position={[0, 1.24, 0]}>
+      {Array.from({length: 9}, (_, i) => {
+        const angle = age * 0.075 + i * Math.PI * 2 / 9;
+        const radius = 0.54 + 0.38 * Math.min(1, age / 22) + 0.17 * Math.sin(age / 16 + i);
+        const y = 0.22 + 0.61 * Math.sin(age / 17 + i * 1.74);
+        return (
+          <group key={i} position={[radius * Math.cos(angle), y, radius * Math.sin(angle) * 0.65]}
+            rotation={[0.3 + Math.sin(angle) * 0.55, angle + 0.4, angle * 0.52]}>
+            <Block at={[0, 0, 0]} size={[0.244, 0.13, 0.016]} color="#48ce76" />
+            <Block at={[0, 0, 0.012]} size={[0.17, 0.084, 0.006]} color="#b4f397" />
+            <Orb at={[0, 0, 0.018]} size={[0.027, 0.037, 0.008]} color="#24814e" />
+          </group>
+        );
+      })}
+      {Array.from({length: 7}, (_, i) => {
+        const angle = i * 2.4 - age / 36;
+        const twinkle = 0.042 + 0.028 * Math.sin(i * 5 + age * 0.22);
+        return (
+          <mesh key={i} position={[1.05 * Math.cos(angle), 0.36 + 0.85 * Math.sin(angle), 0.4 * Math.sin(i)]}
+            scale={[twinkle, twinkle * 1.65, twinkle]} rotation={[0, 0, angle]}>
+            <octahedronGeometry args={[1]} />
+            <meshBasicMaterial color={new Color(2.9, 1.67, 0.34)} toneMapped={false} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+function Engineer({engineer, frame, impactAge, shadow}: {
+  engineer: EngineerFrameState; frame: number; impactAge: number; shadow: CanvasTexture;
+}) {
+  const {archetype, callout, reaction, facing, position, stride, visualState, prop} = engineer;
+  const loyal = archetype === 'loyal';
+  const hopper = archetype === 'hopper';
+  const broke = visualState === 'broke';
+  const aged = visualState === 'aged';
+  const winning = visualState === 'unicorn';
+  const skin = COMPLEXIONS[archetype];
+  const color = broke ? '#9a716f' : engineer.color;
+  const walk = stride === 0 ? 0 : Math.sin(stride);
+  const jump = Math.max(0, reaction);
+  const slump = Math.max(0, -reaction);
+  const breath = Math.sin(frame * 0.092);
+  const badgeColor = broke ? '#ff8b79' : hopper ? '#aefb9f' : '#cbe0ff';
+  const badge = useMemo(() => callout ? plaque(callout, badgeColor) : null, [callout, badgeColor]);
+  const badgeWidth = callout?.includes('BONUS') ? 1.48 : broke ? 0.95 : 1.04;
+  return (
+    <>
+      <mesh position={[position[0] + 0.12, position[1] + 0.005, position[2] - 0.12]}
         rotation={[-Math.PI / 2, 0, -0.35]} scale={[1.37, 0.87, 1]}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} opacity={1 - jump * 0.45} />
       </mesh>
       <group position={position} rotation={[0, facing, 0]}>
-        <group position={[0, Math.abs(walk) * 0.035 + jump * 0.37 + slump * 0.08, 0]}>
-          {[-1, 1].map((side) => (
-            <group key={side} position={[side * 0.122, 0.45, 0]} rotation={[side * walk * 0.56, 0, 0]}>
-              <Block at={[0, -0.16, 0]} size={[0.17, 0.34, 0.19]} color="#334057" />
-              <Block at={[0, -0.386, 0.053]} size={[0.19, 0.14, 0.29]} color="#212734" />
-              <Block at={[0, -0.443, 0.053]} size={[0.20, 0.04, 0.30]} color="#dccabd" />
+        {prop === 'worthless_box' && <MovingBox />}
+        {prop === 'cash_burst' && <CashBurst age={impactAge} />}
+        <group position={[0, Math.abs(walk) * 0.042 + jump * 0.43, 0]}>
+          {SIDES.map((side) => (
+            <group key={side} position={[side * 0.127, 0.456, 0]} rotation={[side * walk * 0.58, 0, 0]}>
+              <Block at={[0, -0.16, 0]} size={[0.174, 0.34, 0.19]} color={hopper ? '#34464b' : '#334057'} />
+              <Block at={[0, -0.386, 0.053]} size={[0.19, 0.14, 0.29]} color={hopper ? '#232c39' : '#282637'} />
+              <Block at={[0, -0.443, 0.053]} size={[0.20, 0.04, 0.30]} color={hopper ? '#e5f4e3' : '#dccabd'} />
             </group>
           ))}
-          <mesh position={[0, 0.68, 0]} scale={[1, 1, 0.71]}>
-            <capsuleGeometry args={[0.25, 0.32, 4, 12]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <Block at={[0, 0.69, -0.218]} size={[0.39, 0.46, 0.23]} color="#3e3a58" />
-          <Block at={[0, 0.62, -0.348]} size={[0.3, 0.17, 0.06]} color={color} />
-          {[-1, 1].map((side) => (
-            <group key={side}>
-              <Block at={[side * 0.146, 0.75, 0.155]} size={[0.046, 0.37, 0.058]} color="#484360" />
-              <group position={[side * 0.229, 0.81, 0]} rotation={[-side * walk * 0.48 - jump * 0.45, 0, side * (0.25 + jump * 2.1)]}>
-                <mesh position={[0, -0.125, 0]}>
-                  <capsuleGeometry args={[0.077, 0.22, 3, 8]} />
-                  <meshStandardMaterial color={color} />
+          <group position={[0, 0.44 - slump * 0.055, 0]} rotation={[slump * 0.41, 0, broke ? Math.sin(frame / 11) * 0.058 : breath * 0.013]}>
+            <mesh position={[0, 0.239, 0]} scale={[hopper ? 1.12 : 1, 1, 0.74]}>
+              <capsuleGeometry args={[0.25, 0.32, 5, 14]} />
+              <meshStandardMaterial color={color} />
+            </mesh>
+            {loyal ? (
+              <>
+                {SIDES.map((side) => (
+                  <group key={side}>
+                    <mesh position={[side * 0.087, 0.51, 0.126]} rotation={[0.47, 0, side * 0.89]}>
+                      <boxGeometry args={[0.133, 0.088, 0.035]} />
+                      <meshStandardMaterial color="#b0cdff" />
+                    </mesh>
+                    <mesh position={[side * 0.057, 0.405, 0.18]} rotation={[0, 0, -side * 0.34]}>
+                      <boxGeometry args={[0.021, 0.22, 0.021]} />
+                      <meshStandardMaterial color="#fff7df" />
+                    </mesh>
+                  </group>
+                ))}
+                <Block at={[0, 0.257, 0.197]} size={[0.106, 0.128, 0.024]} color="#fff7df" />
+                <Block at={[0, 0.284, 0.212]} size={[0.061, 0.039, 0.008]} color="#5b8cff" />
+                <Block at={[0, 0.227, 0.212]} size={[0.064, 0.013, 0.008]} color="#344775" />
+              </>
+            ) : (
+              <>
+                <mesh position={[0, 0.506, -0.025]} rotation={[1.28, 0, 0]}>
+                  <torusGeometry args={[0.15, 0.066, 8, 20]} />
+                  <meshStandardMaterial color={broke ? '#75575e' : hopper ? '#269b73' : '#df644f'} />
                 </mesh>
-                <mesh position={[0, -0.31, 0]}>
-                  <sphereGeometry args={[0.075, 8, 6]} />
-                  <meshStandardMaterial color={skin} />
-                </mesh>
-              </group>
+                {hopper ? (
+                  <Block at={[0, 0.275, 0.19]} size={[0.024, 0.37, 0.024]} color="#28715b" />
+                ) : (
+                  <>
+                    {SIDES.map((side) => (
+                      <Block key={side} at={[side * 0.071, 0.394, 0.182]} size={[0.019, 0.139, 0.021]}
+                        color={broke ? '#51414c' : '#fff1cc'} />
+                    ))}
+                    <Block at={[0, 0.122, 0.166]} size={[0.238, 0.103, 0.03]} color={broke ? '#785962' : '#e16b58'} />
+                    {broke && (
+                      <group position={[-0.151, 0.205, 0.165]} rotation={[0, -0.35, -0.51]}>
+                        <Block at={[0, 0, 0]} size={[0.087, 0.079, 0.027]} color="#634753" />
+                        <Block at={[0.009, 0.018, 0.016]} size={[0.052, 0.009, 0.01]} color="#c29689" />
+                      </group>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {SIDES.map((side) => {
+              const holding = side === 1 && (prop === 'mug' || prop === 'equity_paper' || prop === 'bonus_bag');
+              const forward = holding && prop !== 'bonus_bag';
+              const shoulderX = forward ? -1.02 - breath * 0.08 : -side * walk * 0.47 - jump * 0.39;
+              const shoulderZ = side * (winning ? 2.5 + Math.sin(impactAge / 8) * 0.18 : forward ? 0.06 : 0.30);
+              return (
+                <group key={side} position={[side * 0.235, 0.39, 0]} rotation={[shoulderX, 0, shoulderZ]}>
+                  <mesh position={[0, -0.123, 0]}>
+                    <capsuleGeometry args={[0.085, 0.17, 4, 10]} />
+                    <meshStandardMaterial color={color} />
+                  </mesh>
+                  <Orb at={[0, -0.30, 0.002]} size={[0.076, 0.08, 0.073]} color={skin} />
+                  {holding && (
+                    <group position={[0, -0.294, 0.044]} rotation={[-shoulderX - slump * 0.41, 0, -shoulderZ]}>
+                      <HandProp prop={prop} aged={aged} />
+                    </group>
+                  )}
+                </group>
+              );
+            })}
+            <group position={[0, 0.818 + breath * 0.012, 0.015]}
+              rotation={[slump * 0.13 - jump * 0.18, Math.sin(frame / 25) * 0.041,
+                broke ? Math.sin(frame / 10) * 0.132 + 0.15 : aged ? -0.12 : breath * 0.021]}>
+              <Face engineer={engineer} skin={skin} frame={frame} />
             </group>
-          ))}
-          <group position={[0, 1.22, 0.015]} rotation={[-slump * 0.38 - jump * 0.16, 0, 0]}>
-            <mesh scale={[1, 1.06, 0.85]}>
-              <sphereGeometry args={[0.305, 16, 12]} />
-              <meshStandardMaterial color={skin} />
-            </mesh>
-            <mesh position={[0, 0.112, -0.038]} scale={[1.04, 0.71, 0.89]}>
-              <sphereGeometry args={[0.309, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.68]} />
-              <meshStandardMaterial color={hair} />
-            </mesh>
-            {[-1, 1].map((side) => (
-              <group key={side} position={[side * 0.104, -0.015, 0.239]}>
-                <mesh scale={[0.9, 1 + jump * 0.32, 0.5]}>
-                  <sphereGeometry args={[0.042, 10, 8]} />
-                  <meshBasicMaterial color="#fff1d9" />
-                </mesh>
-                <mesh position={[0.005, 0, 0.019]} scale={[0.85, 1.15, 0.45]}>
-                  <sphereGeometry args={[0.022, 8, 6]} />
-                  <meshBasicMaterial color="#251b2c" />
-                </mesh>
-              </group>
-            ))}
-            <mesh position={[0, -0.136, 0.235]} scale={[0.085, 0.022 + jump * 0.034 - slump * 0.01, 0.024]}>
-              <sphereGeometry args={[1, 10, 8]} />
-              <meshBasicMaterial color="#593246" />
-            </mesh>
           </group>
         </group>
       </group>
       {badge && (
-        <sprite position={badgePosition} scale={[badgeWidth, badgeWidth / 4, 1]}>
+        <sprite position={[position[0] + (broke ? 0.29 : callout?.endsWith('K!') ? 0.13 : 0), position[1] + (broke ? 1.73 : aged ? 2.00 : 1.86) + jump * 0.43 + breath * 0.036, position[2] + 0.30]}
+          scale={[badgeWidth, badgeWidth / 4, 1]}>
           <spriteMaterial map={badge} alphaTest={0.45} toneMapped={false} />
         </sprite>
       )}
@@ -358,9 +635,9 @@ export const CareerWorld3D: React.FC<{state: CareerFrameState}> = ({state}) => {
       <Boulevard sunset={state.sunset} />
       <Tower x={-4.2} />
       <Tower x={0} emerald />
-      <Loft ipoSign={state.ipoSign} />
-      {state.engineers.map((engineer, index) => (
-        <Engineer key={engineer.archetype} engineer={engineer} index={index} shadow={shadow} />
+      <Loft state={state} />
+      {state.engineers.map((engineer) => (
+        <Engineer key={engineer.id} engineer={engineer} frame={state.frame} impactAge={state.impactAge} shadow={shadow} />
       ))}
     </>
   );

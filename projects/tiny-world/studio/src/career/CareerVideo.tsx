@@ -23,7 +23,7 @@ export const CareerVideo: React.FC<CareerVideoProps> = ({seed, trace, manifest =
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
   const state = getCareerFrameState(simulation, frame, manifest);
-  const cues = useMemo(() => getCareerAudioCues(simulation, manifest), [simulation, manifest]);
+  const cues = useMemo(() => getCareerAudioCues(manifest), [manifest]);
 
   return (
     <AbsoluteFill style={{background: '#162131'}}>

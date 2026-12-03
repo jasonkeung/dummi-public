@@ -7,29 +7,31 @@ A living creative-direction doc for **Tiny World** short-form videos. Every visu
 - **Zero web chrome in video mode:** No card-inside-a-page borders, no header/footer metadata, no form controls. The world itself *is* the entire screen.
 - **Mobile safe zones:** Keep primary visuals and captions clear of the top status bar (~120 px) and bottom platform UI / right-side action rail (~280 px bottom, ~120 px right in physical pixels).
 - **One focal point at a time:** Avoid dashboard clutter. Use camera framing plus subtle dimming/spotlighting so the viewer's eye always knows the single thing to watch on each beat.
-- **In media res on Frame 0:** Never open on an empty Day 0 screen. Start with live motion already happening (customers swarming, a shop flashing `SOLD OUT!`, or the chart diverging) paired with a crisp 4–6 word top visual hook (e.g., `BUSIEST SHOP = BROKE?`).
+- **In media res on Frame 0:** Never open on an empty Day 0 screen. Start with live motion already happening (agents swarming, a key event flashing, or outcomes diverging) paired with a crisp 4–6 word top visual hook (e.g., `1 YACHT. 29 BROKE?`).
 
 ## 2. Camera, Angles & Shot Variety
 Never hold one static wide shot for 20 seconds. Cut and zoom dynamically to match the story beat:
-- **One-character → crowd zoom-out ("Primer trick"):** Explain mechanics through *one* zoomed-in customer first (e.g., hitting `SOLD OUT!` and diverting to a rival), then pull back to the wide street to show 100 customers doing it at once.
-- **Wide / Establishing shot:** Full street view showing all three shops and the crowd walking simultaneously.
-- **Medium shop shot:** Focus on a single shop (with the other two dimmed) when it sets a bold price, runs low on cups, or sells out.
-- **Tight customer close-up:** Zoom in on one specific customer approaching a shop for expressive incidents (purchase, diversion, walk-away).
-- **Data / Chart beat:** Spotlight/expand the live cash trajectory when a crossover or "busiest shop loses money" twist lands.
+- **One-character → crowd zoom-out ("Primer trick"):** Explain mechanics through *one* zoomed-in agent first (e.g., one engineer hopping companies, or one customer hitting `SOLD OUT!`), then pull back wide to show the whole cohort doing it at once.
+- **Wide / Establishing shot:** Full stage view showing all factions/locations and the crowd moving simultaneously.
+- **Medium focal shot:** Focus on a single actor or location (with others dimmed/softened) during a key decision, raise, or setback.
+- **Tight close-up:** Zoom in on one character for expressive reactions, props, and visual gags.
+- **Data / Chart beat:** Spotlight/expand the live trajectory chart when a crossover or payoff twist lands.
 - **Cut rhythm:** Aim for a visual angle, zoom, or beat change every ~2–3 seconds so the frame never feels static.
 
 ## 3. Captions
-- **One highlighted word at a time:** Display each spoken/active word solo (or a tight 2-word punch like `SOLD OUT`), large, bold, centered in the safe zone, with a subtle pop-in scale rather than a multi-line subtitle paragraph.
-- **Semantic color-coding:** Match the shop's color when naming a shop; use green for profit/gains and red/amber for `BROKE`, `SOLD OUT`, or traps.
+- **One highlighted word at a time:** Display each spoken/active word solo (or a tight 2-word punch), large, bold, centered in the safe zone, with a subtle pop-in scale rather than a multi-line subtitle paragraph.
+- **Semantic color-coding:** Match each archetype/faction's color when naming it; use green for wins/gains and red/amber for losses, traps, or wipeouts.
 - **Legibility first:** Heavy dark outline/shadow or high-contrast backing so the word pops cleanly over any background color or camera zoom.
 
-## 4. Character & World Expressiveness
-- Characters should feel alive and readable at both wide and close-up angles (distinct silhouettes, expressive reactions on purchase/diversion/walk-away, crisp floating callouts like `+$6`, `SOLD OUT!`, `→`).
-- When LLM agents are running the shops, surface their 1-sentence `thought` rationale as a short speech/thought bubble above the shop at key decision moments.
+## 4. Character Personality, Costumes & Comedy
+- **Characters must look the part:** Never use identical capsules with swapped shirt colors. Give each archetype recognizable visual traits and props (e.g., lanyard + glasses for a corporate lifer, sunglasses + briefcase for a job-hopper, messy hair + hoodie for a startup gambler).
+- **Visual state evolution:** Characters should physically change with their fate in the simulation — aging/slumping over time, looking visibly ragged when wiped out, or gaining visual trophies (crown, cash burst) when hitting a jackpot.
+- **2–3 deadpan comedy beats per video:** Let visual props and expressions carry the jokes (e.g., a loyal worker getting a tiny `"5-YR MUG"` while a hopper strolls past with a bonus bag; a glowing equity sheet puffing into `$0` smoke).
+- When LLM agents are running a sim, surface their 1-sentence `thought` rationale as a short speech/thought bubble at key decision moments.
 
 ## 5. Audio, Micro-SFX & Ending Pacing
-- **Event-driven micro-SFX:** Auto-trigger lightweight sound effects from `trace.json` events (soft pop on purchase, cash chime on profit, dull buzz on `SOLD OUT!`, subtle whoosh on camera cuts, ticking ramp on fast-forward days).
-- **No outro dead air:** Never fade out or say "thanks for watching." Cut immediately after the final punch word or a 1-rule cliffhanger (*"What happens if we cap daily cups?"*).
+- **Event-driven micro-SFX:** Auto-trigger lightweight sound effects from simulation events (soft pop on routine actions, chime on gains/jackpots, dull buzz on failures/wipeouts, subtle whoosh on camera cuts, ticking ramp on time-lapses).
+- **No outro dead air:** Never fade out or say "thanks for watching." Cut immediately after the final punch word or a 1-rule cliffhanger.
 - **Loopable ending:** When possible, phrase the final beat so it flows seamlessly back into the opening hook on rewatch.
 
 ## 6. Production Craft Playbook (Stack, Look, Motion & Script)
@@ -55,6 +57,7 @@ Distilled craft principles for making **Tiny World** shorts feel like crisp anim
   2. **Thick, high-contrast curves** (`8–10 px` stroke) with tight Y-domain scaling so divergence fills the card height instead of hugging a flat middle strip.
   3. **Simplified direct end-labels:** Just **Name + Net Delta** (e.g. `GPT  -$139`, `Peach  +$70`) — omit redundant raw balances like `$9,861` when the delta already tells the story.
 - **Thought bubbles & pills:** Keep headers `>= 22–24 px`, thought-bubble quotes `>= 34 px` (max 2 short lines), and high-contrast dark espresso glass backing.
+- **Digestible archetype stat cards:** When introducing an archetype/strategy, show a compact 2–3 row glass card with their exact starting rules (e.g. `BASE $150K`, `STOCK $60K/YR`, `RAISE +5%/YR` — or `HOP +20% + $40K BONUS`) using large `26–32 px` tabular numbers so viewers immediately grasp the tradeoffs without reading a spreadsheet.
 
 ### Camera & Motion Craft
 - **No dead holds (≥ 4 frames):** Even during holds, add a subtle creeping push-in (`0.15–0.35%/frame`, bumping to `~0.6%/frame` on punch words).
@@ -62,27 +65,22 @@ Distilled craft principles for making **Tiny World** shorts feel like crisp anim
 - **Foreground framing:** Place recognizable foreground props (lamp post edge, awning corner) in ~1/3 of shots for instant parallax depth — never closer than ~2 m to the lens where they turn into unreadable cut-off blobs.
 - **Lead the audio:** Land visual reactions **0–3 frames before** the spoken word so sync feels snappy.
 
-### Scriptwriting & Audio-First Pacing
-- **Pacing target:** Steady, brisk narration at **~3.5–4.0 words/sec** (median ~3.7 wps), starting on **frame 1–4** with almost no dead air (<1 s of gaps >0.25 s across the whole short).
-- **Audio-first workflow:** Write script → generate voiceover → extract word timestamps (`words.json`) → lock camera moves, reactions, captions, and SFX cues directly to `words.json`.
-- **Tiny World beat structure:**
-  1. **Paradox hook (Sentence 1, 10–16 words):** State the surprising simulation result as fact, zero setup.
-  2. **Concrete setup (1–2 lines, present tense):** Numbers, prices, immediate stakes.
-  3. **Escalation (3–4 beats):** Each beat raises tension (e.g., undercut → price war → truce → final-day betrayal). Never narrate what the viewer already sees on screen.
-  4. **Mechanism pivot ("Wait — why?" / "You see..."):** Explain the *one* game-theory or math mechanism using a quick everyday analogy.
-  5. **Ironic payoff:** Cut cleanly on the final word (or a 1-rule cliffhanger).
+### Scriptwriting, Runtime & Audio-First Pacing
+- **Target runtime: ~55–65 seconds (1 minute):** Aim for ~60 s for stronger monetization and viewer investment. Never rush through a dense 30 s bullet list — give each archetype and story turn room to breathe so viewers actually care who wins.
+- **Clear, human pacing (~3.1–3.4 words/sec):** Keep narration crisp and conversational (no sluggish dead air, but no chipmunk speed-ups like `1.22×`). Leave tiny natural beats (~0.2–0.3 s) right after visual gags or twists so jokes can land.
+- **Zero jargon or stat-class lectures:** Use 3 immediately recognizable human archetypes instead of 4+ cryptic labels (e.g., avoid opaque names like `"Serial"` or dry statistical framing like *"mean vs. median"*). Tell the math through human outcomes (*"One guy bought a yacht — the other 29 got worthless paper."*).
+- **Audio-first workflow:** Write script → generate voiceover (`edge-tts` at `+4%` to `+8%`, no heavy tempo warp) → extract word timestamps (`manifest.json`) → lock camera moves, visual gags, captions, and SFX cues directly to the spoken words.
+- **Tiny World 60-second beat structure:**
+  1. **Paradox hook (Sentence 1, 10–16 words):** State the surprising outcome as fact, zero setup.
+  2. **Meet the characters (12–18 s):** Introduce each archetype one at a time with a clear visual prop/costume and a 1-line explanation of what they actually do.
+  3. **Escalation + visual gags (20–25 s):** Show the years/rounds unfolding with 2–3 funny character moments and visible state changes (aging, hopping, going broke, hitting the jackpot). Never narrate what's already obvious on screen.
+  4. **Human twist / payoff (10–15 s):** Reveal the final scoreboard on one ultra-clean mobile chart, then cut cleanly on the final punchline (or a 1-rule cliffhanger).
 - **Audio mix & QA:** Target `-14 LUFS`, keep SFX/music bed ~`-6 dB` under voice, and check renders for black/white/frozen frames before posting.
 
 ## 7. Style Iteration Loop
 Use this loop to continuously sharpen the channel's look and retention:
 1. **Capture:** Render a short test clip or keyframe contact sheet (`TMPDIR=/tmp npx remotion still ...`).
 2. **Critique:** Review on a phone-sized viewport — note what feels "website-y", flat, slow, or hard to read.
-3. **Codify:** Add or refine concrete rules in this `STYLE_GUIDE.md` (and log what changed below).
-4. **Build:** Delegate the next visual/camera/caption upgrade to DeepSeek Flash Latest with `STYLE_GUIDE.md` as required reading.
+3. **Codify:** Add or refine concrete rules, patterns, or examples in this `STYLE_GUIDE.md`.
+4. **Build:** Delegate the next upgrade per `AGENTS.md` (Codex `gpt-6.2-sol` high for 3D/visuals, DeepSeek Flash Latest for bulk plumbing) with `STYLE_GUIDE.md` as required reading.
 5. **Re-render & Compare:** Render again and keep what clearly improves watchability.
-
-## Iteration Log
-- **v0 (MVP baseline):** Playable Coffee Street sim + deterministic `1080×1920` MP4 exporter (`render.mjs`) with static wide view and multi-word caption bar.
-- **v1 (Remotion + Three.js 3D Studio):** Full-bleed `1080×1920` phone-video layout in `projects/tiny-world/studio/`, 6 dynamic 3D camera shots (including *in media res* hook, single-customer `SOLD OUT!` diversion close-up, wide crowd sweep, and spotlighted cash chart payoff), and one-word-at-a-time semantic captions.
-- **v2 (Honest Economics + Agent Thoughts + Audio/LLM Trace):** Tuned `DAILY_RENT` to `$70`, added structured `{ price, cups, thought }` support, ran a real 7-day Claude 5.5 vs. GPT-6.2 Sol vs. Gemini 3.8 Flash trace (`trace-llm.json`), added procedural micro-SFX + `edge-tts` voiceover, and codified the Production Craft Playbook above.
-- **Next up (v3):** Apply the highest-impact look/pacing upgrades from Section 6 (screen-space black ink outlines + selective DOF blur + creeping push-ins / audio-first `words.json` timing) or build Episode 2 on this upgraded visual foundation.

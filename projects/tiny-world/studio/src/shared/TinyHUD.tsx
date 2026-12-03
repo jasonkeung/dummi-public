@@ -1,0 +1,157 @@
+import type {CSSProperties} from 'react';
+import {Easing, interpolate} from 'remotion';
+import type {CaptionTone} from '../types';
+
+const CREAM = '#fffaf0';
+const AMBER = '#f5b042';
+const INK = '#1a120d';
+const FONT = "'Lato', 'DejaVu Sans', system-ui, sans-serif";
+
+const toneColors: Record<CaptionTone, string> = {
+  default: CREAM,
+  moss: '#6ee7a8',
+  peach: '#ff8a75',
+  blue: '#8fb3ff',
+  profit: '#52e58c',
+  loss: '#ff5c5c',
+};
+
+const glass: CSSProperties = {
+  boxSizing: 'border-box',
+  background: 'linear-gradient(160deg, rgba(28,20,15,0.94), rgba(12,9,7,0.94))',
+  border: '1px solid rgba(255,250,240,0.18)',
+  boxShadow: '0 12px 34px rgba(0,0,0,0.46)',
+  backdropFilter: 'blur(14px)',
+  color: CREAM,
+  fontFamily: FONT,
+  fontVariantNumeric: 'tabular-nums',
+  pointerEvents: 'none',
+};
+
+type BeatStyle = {style?: CSSProperties; opacity?: number};
+type Entrance = BeatStyle & {
+  /** Frame-derived entrance progress, from 0 to 1. */
+  progress?: number;
+};
+
+const enter = (progress: number) => interpolate(progress, [0, 1], [0, 1], {
+  extrapolateLeft: 'clamp',
+  extrapolateRight: 'clamp',
+  easing: Easing.out(Easing.cubic),
+});
+
+export type DayOrYearPillProps = BeatStyle & {
+  unit: 'day' | 'year';
+  value: number;
+  total?: number;
+};
+
+export function DayOrYearPill({unit, value, total, opacity = 1, style}: DayOrYearPillProps) {
+  return (
+    <div style={{
+      ...glass, position: 'absolute', top: 120, left: 40, opacity,
+      display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px',
+      borderRadius: 999, fontSize: 28, fontWeight: 900, lineHeight: 1.1,
+      textTransform: 'uppercase', whiteSpace: 'nowrap', ...style,
+    }}>
+      <span>{unit} {value}</span>
+      {total !== undefined && <span style={{color: '#c4b8aa'}}>/ {total}</span>}
+    </div>
+  );
+}
+
+export type TopHookBannerProps = BeatStyle & {text: string; accent?: string};
+
+export function TopHookBanner({text, accent = AMBER, opacity = 1, style}: TopHookBannerProps) {
+  return (
+    <div style={{
+      position: 'absolute', top: 120, left: 300, right: 120, opacity,
+      display: 'flex', justifyContent: 'center', pointerEvents: 'none', ...style,
+    }}>
+      <div style={{
+        ...glass, padding: '12px 22px', borderRadius: 22, border: `2px solid ${accent}`,
+        fontSize: Math.max(32, Math.min(44, 560 / Math.max(1, text.length * 0.56))),
+        fontWeight: 900, lineHeight: 1.1, textAlign: 'center', textTransform: 'uppercase',
+        textShadow: '0 3px 0 rgba(0,0,0,0.65)',
+      }}>{text}</div>
+    </div>
+  );
+}
+
+export type PunchWordProps = Entrance & {
+  word: string;
+  tone?: CaptionTone;
+  color?: string;
+};
+
+export function PunchWord({word, tone = 'default', color = toneColors[tone], progress = 1, opacity = 1, style}: PunchWordProps) {
+  const scale = interpolate(progress, [0, 0.45, 1], [0.84, 1.07, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.out(Easing.cubic),
+  });
+  return (
+    <div style={{
+      position: 'absolute', left: 40, right: 120, bottom: 350, opacity,
+      fontFamily: FONT, fontSize: 84, fontWeight: 900, lineHeight: 1,
+      letterSpacing: -1.5, textTransform: 'uppercase', textAlign: 'center',
+      whiteSpace: 'nowrap', pointerEvents: 'none', ...style,
+    }}>
+      <span style={{
+        display: 'inline-block', transform: `scale(${scale})`, color,
+        paintOrder: 'stroke fill', WebkitTextStroke: `10px ${INK}`,
+        textShadow: `0 9px 0 ${INK}, 0 16px 30px rgba(0,0,0,0.75)`,
+      }}>{word}</span>
+    </div>
+  );
+}
+
+export type ArchetypeStatRow = {label: string; value: string};
+
+export type ArchetypeStatCardProps = Entrance & {
+  rows: readonly [ArchetypeStatRow, ArchetypeStatRow, ArchetypeStatRow?];
+  accent?: string;
+};
+
+export function ArchetypeStatCard({rows, accent = AMBER, progress = 1, opacity = 1, style}: ArchetypeStatCardProps) {
+  const reveal = enter(progress);
+  return (
+    <div style={{
+      ...glass, position: 'absolute', left: 40, right: 120, bottom: 440, width: 'fit-content',
+      maxWidth: 'calc(100% - 160px)', padding: '14px 22px', borderRadius: 22,
+      borderLeft: `4px solid ${accent}`, display: 'grid',
+      gridTemplateColumns: 'max-content minmax(0, 1fr)', gap: '8px 24px',
+      alignItems: 'baseline', opacity: opacity * reveal,
+      transform: `translateY(${20 * (1 - reveal)}px)`, ...style,
+    }}>
+      {rows.map((row) => row && (
+        <div key={row.label} style={{display: 'contents'}}>
+          <span style={{color: accent, fontSize: 26, fontWeight: 800, textTransform: 'uppercase'}}>{row.label}</span>
+          <span style={{fontSize: 32, fontWeight: 900}}>{row.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export type ThoughtBubbleProps = Entrance & {header: string; quote: string; accent?: string};
+
+export function ThoughtBubble({header, quote, accent = AMBER, progress = 1, opacity = 1, style}: ThoughtBubbleProps) {
+  const reveal = enter(progress);
+  return (
+    <div style={{
+      ...glass, position: 'absolute', top: 225, left: 40, right: 120,
+      marginInline: 'auto', width: 'fit-content', maxWidth: 'calc(100% - 160px)',
+      padding: '18px 26px', borderRadius: 24, border: `2px solid ${accent}`,
+      opacity: opacity * reveal, transform: `translateY(${14 * (1 - reveal)}px)`, ...style,
+    }}>
+      <div style={{color: accent, fontSize: 22, fontWeight: 900, letterSpacing: 1.3, textTransform: 'uppercase'}}>
+        {header}
+      </div>
+      <div style={{
+        marginTop: 6, fontSize: 34, fontWeight: 700, lineHeight: 1.15,
+        display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
+      }}>“{quote}”</div>
+    </div>
+  );
+}

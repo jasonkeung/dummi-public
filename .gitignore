@@ -11,6 +11,7 @@ __pycache__/
 projects/tiny-world/*.mp4
 
 # Tiny World Remotion studio output
+projects/tiny-world/out/
 projects/tiny-world/studio/out/
 projects/tiny-world/studio/public/audio/vo/
 projects/tiny-world/studio/public/audio/career-vo/

@@ -2,11 +2,13 @@ import type {ArchetypeId} from '../../../career-sim.mjs';
 
 export type CareerShotId =
   | 'hook_paradox'
-  | 'archetypes_intro'
-  | 'hopper_vs_loyal'
-  | 'startup_lottery'
-  | 'median_vs_mean'
-  | 'payoff_verdict';
+  | 'meet_loyal'
+  | 'meet_hopper'
+  | 'meet_startup'
+  | 'gag_loyalty_tax'
+  | 'gag_startup_wipeout'
+  | 'unicorn_jackpot'
+  | 'final_verdict';
 
 export type Vec3 = [number, number, number];
 
@@ -27,10 +29,10 @@ export interface EngineerFrameState {
   facing: number;
   stride: number;
   reaction: number;
+  visualState: 'fresh' | 'aged' | 'rich' | 'broke' | 'unicorn';
+  prop: 'none' | 'mug' | 'bonus_bag' | 'equity_paper' | 'worthless_box' | 'cash_burst';
   callout?: string;
 }
-
-export type ChartMode = 'median' | 'mean';
 
 export interface CareerFrameState {
   shot: CareerShotId;
@@ -42,8 +44,11 @@ export interface CareerFrameState {
   introLabel?: string;
   hook: boolean;
   caption?: {word: string; color: string; age: number};
+  loftSign: 'normal' | 'shutdown' | 'ipo';
   ipoSign?: string;
-  chart: {opacity: number; mode: ChartMode; meanMix: number};
+  impactAge: number;
+  frame: number;
+  chart: {opacity: number};
 }
 
 export interface CareerWord {

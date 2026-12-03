@@ -5,6 +5,8 @@ import {
   ARCHETYPES,
   ARCHETYPE_IDS,
   COHORT_SIZE,
+  SIGNING_BONUS,
+  UNICORN_YEAR,
   YEARS,
   runCareerSim,
 } from './career-sim.mjs'
@@ -41,28 +43,37 @@ test('runCareerSim rejects invalid seeds', () => {
   assert.deepEqual(runCareerSim(), runCareerSim(42))
 })
 
-test('trace header and archetype metadata', () => {
+test('trace header exposes exactly three human archetypes', () => {
   const trace = runCareerSim(DEFAULT_SEED)
 
   assert.equal(trace.version, 1)
   assert.equal(trace.seed, DEFAULT_SEED)
   assert.equal(trace.years, YEARS)
+  assert.equal(YEARS, 8)
   assert.deepEqual(trace.archetypes, ARCHETYPES)
+  assert.deepEqual(ARCHETYPE_IDS, ['loyal', 'hopper', 'startup'])
+  assert.deepEqual(trace.archetypes.map(archetype => archetype.label), [
+    'Loyal Lifer',
+    'Job-Hopper',
+    'Startup Gambler',
+  ])
   assert.deepEqual(trace.archetypes.map(archetype => archetype.color), [
     '#5b8cff',
     '#52e58c',
     '#ff8a75',
-    '#f5b042',
   ])
+  // No fourth "Serial" path survives anywhere in the trace surface.
+  assert.ok(!trace.archetypes.some(archetype => /serial/i.test(archetype.id)))
   assert.equal(trace.yearly.length, YEARS + 1)
   assert.equal(trace.yearly[0].loyal.median, 0)
 })
 
-test('cohort is 120 engineers, 30 per archetype, 9 yearly wealth points each', () => {
+test('cohort is 90 engineers, 30 per archetype, 9 yearly wealth points each', () => {
   const trace = runCareerSim(DEFAULT_SEED)
 
+  assert.equal(COHORT_SIZE, 30)
   assert.equal(trace.engineers.length, ARCHETYPE_IDS.length * COHORT_SIZE)
-  assert.equal(trace.engineers.length, 120)
+  assert.equal(trace.engineers.length, 90)
 
   for (const id of ARCHETYPE_IDS) {
     assert.equal(cohort(trace, id).length, COHORT_SIZE)
@@ -102,74 +113,83 @@ test('per-year stats are integers with every archetype present', () => {
   }
 })
 
-test('event counts match the archetype mechanics', () => {
+test('event counts match the three archetype mechanics', () => {
   const trace = runCareerSim(DEFAULT_SEED)
 
   const hopCount = id => cohort(trace, id)
     .reduce((sum, engineer) => sum + engineer.events.filter(event => event.type === 'hop').length, 0)
 
-  // Loyal never hops; hoppers and serial hoppers hop in years 2, 4 and 6.
+  // Only the Job-Hopper moves, and always in years 2, 4 and 6.
   assert.equal(hopCount('loyal'), 0)
-  assert.equal(hopCount('hopper'), COHORT_SIZE * 3)
-  assert.equal(hopCount('serial'), COHORT_SIZE * 3)
   assert.equal(hopCount('startup'), 0)
+  assert.equal(hopCount('hopper'), COHORT_SIZE * 3)
 
-  // Startup equity resolves exactly once per engineer.
+  for (const engineer of cohort(trace, 'hopper')) {
+    const hopYears = engineer.events.filter(event => event.type === 'hop').map(event => event.year)
+    assert.deepEqual(hopYears, [2, 4, 6])
+  }
+
+  // The Loyal Lifer raises every year and never walks.
+  for (const engineer of cohort(trace, 'loyal')) {
+    assert.equal(engineer.events.filter(event => event.type === 'raise').length, YEARS)
+  }
+
+  // Startup equity resolves exactly once per engineer, never before year 4.
   for (const engineer of cohort(trace, 'startup')) {
     const resolutions = engineer.events.filter(event => ['fail', 'exit', 'unicorn'].includes(event.type))
     assert.equal(resolutions.length, 1)
+    assert.ok(resolutions[0].year >= 4 && resolutions[0].year <= 7)
   }
 })
 
-test('default seed: hopper beats loyal on median wealth', () => {
+test('default seed: hopper beats loyal beats startup on median wealth', () => {
   const { summary } = runCareerSim(DEFAULT_SEED)
 
   assert.ok(
     summary.medianByArch.hopper > summary.medianByArch.loyal,
     `hopper median (${summary.medianByArch.hopper}) should beat loyal median (${summary.medianByArch.loyal})`,
   )
+  assert.ok(
+    summary.medianByArch.loyal > summary.medianByArch.startup,
+    `loyal median (${summary.medianByArch.loyal}) should beat startup median (${summary.medianByArch.startup})`,
+  )
   assert.equal(summary.medianWinner, 'hopper')
 })
 
-test('default seed: hopper beats startup on median wealth', () => {
+test('default seed: staying loyal costs more than $180k (the "loyalty tax")', () => {
   const { summary } = runCareerSim(DEFAULT_SEED)
+  const gap = summary.medianByArch.hopper - summary.medianByArch.loyal
 
-  assert.ok(
-    summary.medianByArch.hopper > summary.medianByArch.startup,
-    `hopper median (${summary.medianByArch.hopper}) should beat startup median (${summary.medianByArch.startup})`,
-  )
-  // The typical startup bettor still trails every Big Tech path on median.
-  for (const id of ['loyal', 'hopper', 'serial']) {
-    assert.ok(
-      summary.medianByArch.startup < summary.medianByArch[id],
-      `startup median should trail ${id} on median wealth`,
-    )
-  }
+  assert.ok(gap > 180_000, `hopper − loyal median gap (${gap}) should clear $180k`)
 })
 
-test('default seed: startup beats hopper on mean wealth (unicorn tail)', () => {
-  const { summary } = runCareerSim(DEFAULT_SEED)
-
-  assert.ok(
-    summary.meanByArch.startup > summary.meanByArch.hopper,
-    `startup mean (${summary.meanByArch.startup}) should beat hopper mean (${summary.meanByArch.hopper})`,
-  )
-  assert.equal(summary.meanWinner, 'startup')
-})
-
-test('default seed: exactly one unicorn carries the startup mean', () => {
+test('default seed: exactly one unicorn, two out of three gamblers wiped out', () => {
   const trace = runCareerSim(DEFAULT_SEED)
   const { summary } = trace
 
   assert.equal(summary.unicornCount, 1)
-  assert.ok(summary.failureRateStartup > 0.6 && summary.failureRateStartup < 0.7)
+  assert.ok(summary.failureRateStartup >= 0.6, `failure rate (${summary.failureRateStartup}) should be >= 0.6`)
   assert.equal(summary.failureRateStartup, 19 / 30)
   assert.ok(summary.topUnicorn)
-  assert.ok(summary.topUnicorn.payout >= 7_500_000 && summary.topUnicorn.payout <= 11_500_000)
+  assert.ok(summary.topUnicorn.payout >= 7_000_000, `unicorn payout (${summary.topUnicorn.payout}) should clear $7M`)
+  assert.equal(summary.topUnicorn.year, UNICORN_YEAR)
   assert.equal(summary.heroUnicornId, summary.topUnicorn.engineerId)
 
-  // One winner lifts the mean; the median engineer is still a dead ticket.
+  // One winner lifts the mean; the typical gambler is still a dead ticket.
   assert.ok(summary.meanByArch.startup > summary.medianByArch.startup * 2)
+})
+
+test('the scene has a real year-five wipeout to spotlight', () => {
+  const trace = runCareerSim(DEFAULT_SEED)
+  const broke = trace.engineers.find(engineer => engineer.id === trace.summary.heroBrokeStartupId)
+
+  assert.ok(broke, 'heroBrokeStartupId must resolve to a real engineer')
+  assert.equal(broke.archetype, 'startup')
+  assert.ok(
+    broke.events.some(event => event.type === 'fail' && event.year === 5),
+    'broke hero should be wiped out to $0 in year five',
+  )
+  assert.equal(broke.events.find(event => event.type === 'fail').year, 5)
 })
 
 test('summary heroes belong to their archetypes and sit near the median', () => {
@@ -188,25 +208,39 @@ test('summary heroes belong to their archetypes and sit near the median', () => 
   }
 })
 
+test('signing bonus is $40k and shows up in the hopper trace', () => {
+  const trace = runCareerSim(DEFAULT_SEED)
+  const hopper = trace.engineers.find(engineer => engineer.id === trace.summary.heroHopperId)
+  const hops = hopper.events.filter(event => event.type === 'hop')
+
+  assert.equal(SIGNING_BONUS, 40_000)
+  assert.equal(hops.length, 3)
+  for (const hop of hops) {
+    assert.match(hop.label, /\$40k signing/)
+  }
+})
+
 test('seed 42 numbers are stable (regression guard for the episode)', () => {
   const { summary } = runCareerSim(DEFAULT_SEED)
 
   assert.deepEqual(summary.medianByArch, {
     loyal: 822_120,
-    hopper: 1_042_895,
-    startup: 384_579,
-    serial: 512_958,
+    hopper: 1_051_120,
+    startup: 395_451,
   })
   assert.deepEqual(summary.meanByArch, {
     loyal: 822_427,
-    hopper: 1_044_308,
-    startup: 1_121_404,
-    serial: 559_157,
+    hopper: 1_050_591,
+    startup: 1_069_270,
   })
   assert.deepEqual(summary.topUnicorn, {
-    engineerId: 'startup-08',
+    engineerId: 'startup-26',
     year: 6,
-    payout: 10_147_000,
-    finalWealth: 12_001_879,
+    payout: 10_586_000,
+    finalWealth: 12_500_808,
   })
+  assert.equal(summary.heroLoyalId, 'loyal-05')
+  assert.equal(summary.heroHopperId, 'hopper-06')
+  assert.equal(summary.heroUnicornId, 'startup-26')
+  assert.equal(summary.heroBrokeStartupId, 'startup-08')
 })

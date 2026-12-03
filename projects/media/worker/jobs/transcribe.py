@@ -6,12 +6,15 @@ import httpx
 from backend.media.storage import BlobStore, derivative_key
 
 from ..queue import Job, MediaQueue
-from .source import MediaError
+from .source import RANGE_BYTES, MediaError
 
 DEFAULT_STT_BASE_URL = "https://api.deepgram.com/v1"
 DEFAULT_STT_MODEL = "nova-3"
+DEFAULT_OPENAI_STT_BASE_URL = "https://api.openai.com/v1"
+DEFAULT_OPENAI_STT_MODEL = "whisper-1"
 DEFAULT_EMBEDDING_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small"
+MAX_AUDIO_BYTES = 25 * 1024 * 1024
 
 
 class DeepgramTranscriber:
@@ -70,6 +73,81 @@ class DeepgramTranscriber:
                     "language": language,
                     "text": item.get("transcript", ""),
                     "words": words,
+                }
+            )
+        return utterances
+
+
+class OpenAITranscriber:
+    """OpenAI-compatible STT client that uploads the audio derivative bytes."""
+
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        model: str = DEFAULT_OPENAI_STT_MODEL,
+        base_url: str = DEFAULT_OPENAI_STT_BASE_URL,
+        client: httpx.Client | None = None,
+    ):
+        self.api_key = api_key
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.client = client or httpx.Client(timeout=300)
+
+    def transcribe(self, store: BlobStore, audio_key: str) -> list[dict]:
+        blob = store.head(audio_key)
+        if blob is None:
+            raise MediaError("audio derivative missing")
+        if blob.size_bytes > MAX_AUDIO_BYTES:
+            raise MediaError("audio exceeds STT limit")
+        data = bytearray()
+        for start in range(0, blob.size_bytes, RANGE_BYTES):
+            size = min(RANGE_BYTES, blob.size_bytes - start)
+            chunk = store.get_range(audio_key, start, start + size - 1)
+            if len(chunk) != size:
+                raise MediaError("audio range size mismatch")
+            data.extend(chunk)
+        response = self.client.post(
+            f"{self.base_url}/audio/transcriptions",
+            headers={"Authorization": f"Bearer {self.api_key}"},
+            data={
+                "model": self.model,
+                "response_format": "verbose_json",
+                "timestamp_granularities[]": ["segment", "word"],
+            },
+            files={"file": ("audio.m4a", bytes(data), "audio/mp4")},
+        )
+        response.raise_for_status()
+        return self._parse(response.json())
+
+    @staticmethod
+    def _parse(payload: dict) -> list[dict]:
+        language = payload.get("language")
+        words = payload.get("words", [])
+        utterances = []
+        for segment in payload.get("segments", []):
+            start = segment.get("start", 0)
+            end = segment.get("end", 0)
+            segment_words = [
+                {
+                    "w": word.get("word", ""),
+                    "start_ms": int(round(word.get("start", 0) * 1000)),
+                    "end_ms": int(round(word.get("end", 0) * 1000)),
+                }
+                for word in words
+                if word.get("start", 0) >= start - 1e-6
+                and word.get("end", 0) <= end + 1e-6
+            ]
+            utterances.append(
+                {
+                    "start_ms": int(round(start * 1000)),
+                    "end_ms": int(round(end * 1000)),
+                    "diarization_label": None,
+                    "confidence": None,
+                    "is_background": False,
+                    "language": language,
+                    "text": segment.get("text", ""),
+                    "words": segment_words,
                 }
             )
         return utterances
@@ -144,6 +222,43 @@ def chunk_utterances_for_moments(
     return moments
 
 
+def _select_transcriber() -> DeepgramTranscriber | OpenAITranscriber:
+    provider = os.getenv("MEDIA_STT_PROVIDER", "").strip().lower()
+    if provider == "openai":
+        api_key = os.getenv("MEDIA_STT_API_KEY") or os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            raise MediaError("STT provider not configured")
+        return OpenAITranscriber(
+            api_key,
+            base_url=os.getenv("MEDIA_STT_BASE_URL", DEFAULT_OPENAI_STT_BASE_URL),
+            model=os.getenv("MEDIA_STT_MODEL", DEFAULT_OPENAI_STT_MODEL),
+        )
+    if provider == "deepgram":
+        api_key = os.getenv("MEDIA_STT_API_KEY") or os.getenv("DEEPGRAM_API_KEY")
+        if not api_key:
+            raise MediaError("STT provider not configured")
+        return DeepgramTranscriber(
+            api_key,
+            base_url=os.getenv("MEDIA_STT_BASE_URL", DEFAULT_STT_BASE_URL),
+            model=os.getenv("MEDIA_STT_MODEL", DEFAULT_STT_MODEL),
+        )
+    # Auto: prefer Deepgram when a Deepgram key is present, else OpenAI.
+    if os.getenv("MEDIA_STT_API_KEY") or os.getenv("DEEPGRAM_API_KEY"):
+        api_key = os.getenv("MEDIA_STT_API_KEY") or os.getenv("DEEPGRAM_API_KEY")
+        return DeepgramTranscriber(
+            api_key,
+            base_url=os.getenv("MEDIA_STT_BASE_URL", DEFAULT_STT_BASE_URL),
+            model=os.getenv("MEDIA_STT_MODEL", DEFAULT_STT_MODEL),
+        )
+    if os.getenv("OPENAI_API_KEY"):
+        return OpenAITranscriber(
+            os.getenv("OPENAI_API_KEY"),
+            base_url=os.getenv("MEDIA_STT_BASE_URL", DEFAULT_OPENAI_STT_BASE_URL),
+            model=os.getenv("MEDIA_STT_MODEL", DEFAULT_OPENAI_STT_MODEL),
+        )
+    raise MediaError("STT provider not configured")
+
+
 def transcribe(
     queue: MediaQueue,
     store: BlobStore,
@@ -151,7 +266,7 @@ def transcribe(
     asset: dict,
     scratch: Path,
     *,
-    transcriber: DeepgramTranscriber | None = None,
+    transcriber: DeepgramTranscriber | OpenAITranscriber | None = None,
     embedder: OpenAIEmbedder | None = None,
 ) -> None:
     audio_key = derivative_key(job.asset_id, "audio")
@@ -159,16 +274,12 @@ def transcribe(
         # Silent video: no audio derivative was produced, nothing to transcribe.
         return
     if transcriber is None:
-        api_key = os.getenv("MEDIA_STT_API_KEY")
-        if not api_key:
-            raise MediaError("STT provider not configured")
-        transcriber = DeepgramTranscriber(
-            api_key,
-            base_url=os.getenv("MEDIA_STT_BASE_URL", DEFAULT_STT_BASE_URL),
-            model=os.getenv("MEDIA_STT_MODEL", DEFAULT_STT_MODEL),
-        )
-    audio_url = store.presign_get(audio_key, expires_in=900)
-    utterances = transcriber.transcribe(audio_url)
+        transcriber = _select_transcriber()
+    if isinstance(transcriber, OpenAITranscriber):
+        utterances = transcriber.transcribe(store, audio_key)
+    else:
+        audio_url = store.presign_get(audio_key, expires_in=900)
+        utterances = transcriber.transcribe(audio_url)
     queue.replace_utterances(job, utterances)
     moments = chunk_utterances_for_moments(utterances)
     if embedder is None:

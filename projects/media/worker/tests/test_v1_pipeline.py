@@ -229,7 +229,9 @@ class GenerateProxyTest(TestCase):
             set(queue.derivatives),
             {(ASSET_ID_1, "thumbnail"), (ASSET_ID_1, "proxy"), (ASSET_ID_1, "audio")},
         )
-        self.assertEqual(queue.enqueued, [("transcribe", None)])
+        self.assertEqual(
+            queue.enqueued, [("transcribe", None), ("describe_keyframes", None)]
+        )
 
         # The audio derivative is 16 kHz mono AAC.
         audio_path = self.scratch / "audio.m4a"
@@ -269,7 +271,7 @@ class GenerateProxyTest(TestCase):
             set(queue.derivatives),
             {(ASSET_ID_1, "thumbnail"), (ASSET_ID_1, "proxy")},
         )
-        self.assertEqual(queue.enqueued, [])
+        self.assertEqual(queue.enqueued, [("describe_keyframes", None)])
 
 
 class TranscribeTest(TestCase):

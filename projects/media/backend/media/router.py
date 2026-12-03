@@ -80,6 +80,7 @@ IngestWriter = Annotated[Principal, Depends(require_scope("ingest:write"))]
 CatalogReader = Annotated[Principal, Depends(require_scope("catalog:read"))]
 UrlSigner = Annotated[Principal, Depends(require_scope("media:presign"))]
 EditWriter = Annotated[Principal, Depends(require_scope("edits:write"))]
+AnnotationWriter = Annotated[Principal, Depends(require_scope("annotations:write"))]
 
 
 class Input(BaseModel):
@@ -132,6 +133,28 @@ class EditCreate(Input):
     clips: list[Clip] = Field(min_length=1, max_length=100)
     captions: CaptionOptions = Field(default_factory=CaptionOptions)
     quality: Literal["proxy", "original"] = "proxy"
+
+
+class SpeakerCreate(Input):
+    name: NAME
+    is_recurring: bool = True
+
+
+class SpeakerUpdate(Input):
+    name: NAME | None = None
+    is_recurring: bool | None = None
+
+    @field_validator("name", "is_recurring")
+    @classmethod
+    def reject_explicit_null(cls, value):
+        if value is None:
+            raise ValueError("Speaker fields cannot be null")
+        return value
+
+
+class UtteranceUpdate(Input):
+    speaker_id: UUID | None = None
+    is_background: bool | None = None
 
 
 class Upload(Input):
@@ -526,6 +549,30 @@ def _utterances(db, principal: Principal, asset_id: UUID) -> list[dict]:
     )
 
 
+def _attach_speakers(
+    db, principal: Principal, utterances: list[dict]
+) -> list[dict]:
+    """Resolve ``speaker_id`` to a real speaker name, falling back to the
+    diarization label, and store the result on each utterance's ``speaker``."""
+    speaker_ids = {u["speaker_id"] for u in utterances if u.get("speaker_id")}
+    names: dict[str, str] = {}
+    if speaker_ids:
+        rows = (
+            _owned(db, "media_speakers", principal, "id,name")
+            .in_("id", list(speaker_ids))
+            .execute()
+            .data
+        )
+        names = {row["id"]: row["name"] for row in rows}
+    for utterance in utterances:
+        speaker_id = utterance.get("speaker_id")
+        resolved = names.get(speaker_id) if speaker_id else None
+        utterance["speaker"] = (
+            resolved or utterance.get("diarization_label") or utterance.get("speaker")
+        )
+    return utterances
+
+
 def _speech(rows: list[dict], include_background: bool) -> list[dict]:
     if include_background:
         return rows
@@ -662,7 +709,8 @@ def get_asset_transcript(
     include_background: bool = False,
 ):
     _asset(db, principal, asset_id)
-    utterances = _speech(_utterances(db, principal, asset_id), include_background)
+    utterances = _attach_speakers(db, principal, _utterances(db, principal, asset_id))
+    utterances = _speech(utterances, include_background)
     return {"asset_id": str(asset_id), "utterances": utterances}
 
 
@@ -677,7 +725,8 @@ def get_asset_captions(
     include_background: bool = False,
 ):
     _asset(db, principal, asset_id)
-    utterances = _speech(_utterances(db, principal, asset_id), include_background)
+    utterances = _attach_speakers(db, principal, _utterances(db, principal, asset_id))
+    utterances = _speech(utterances, include_background)
     source_language = _source_language(utterances)
     resolved_language = language or source_language
 
@@ -719,6 +768,94 @@ def get_asset_captions(
         "format": format,
         "content": content,
     }
+
+
+@router.get("/speakers")
+def list_speakers(principal: CatalogReader, db: CatalogDB):
+    return {
+        "speakers": _owned(
+            db, "media_speakers", principal, "id,name,is_recurring,created_at"
+        )
+        .order("name")
+        .execute()
+        .data
+    }
+
+
+@router.post("/speakers", status_code=201)
+def create_speaker(data: SpeakerCreate, principal: AnnotationWriter, db: CatalogDB):
+    return (
+        db.table("media_speakers")
+        .insert({"owner_id": str(principal.owner_id), **data.model_dump()})
+        .execute()
+        .data[0]
+    )
+
+
+@router.patch("/speakers/{speaker_id}")
+def update_speaker(
+    speaker_id: UUID, data: SpeakerUpdate, principal: AnnotationWriter, db: CatalogDB
+):
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(422, "At least one speaker field is required")
+    rows = (
+        db.table("media_speakers")
+        .update(changes)
+        .eq("owner_id", str(principal.owner_id))
+        .eq("id", str(speaker_id))
+        .execute()
+        .data
+    )
+    if not rows:
+        raise HTTPException(404, "Speaker not found")
+    return rows[0]
+
+
+@router.delete("/speakers/{speaker_id}", status_code=204)
+def delete_speaker(speaker_id: UUID, principal: AnnotationWriter, db: CatalogDB):
+    rows = (
+        db.table("media_speakers")
+        .delete()
+        .eq("owner_id", str(principal.owner_id))
+        .eq("id", str(speaker_id))
+        .execute()
+        .data
+    )
+    if not rows:
+        raise HTTPException(404, "Speaker not found")
+
+
+@router.patch("/utterances/{utterance_id}")
+def update_utterance(
+    utterance_id: UUID, data: UtteranceUpdate, principal: AnnotationWriter, db: CatalogDB
+):
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(422, "At least one utterance field is required")
+    speaker_id = changes.get("speaker_id")
+    if speaker_id is not None:
+        speaker = _find(
+            _owned(db, "media_speakers", principal).eq("id", str(speaker_id))
+        )
+        if speaker is None:
+            raise HTTPException(404, "Speaker not found")
+        changes["speaker_id"] = str(speaker_id)
+    rows = (
+        db.table("media_utterances")
+        .update(changes)
+        .eq("owner_id", str(principal.owner_id))
+        .eq("id", str(utterance_id))
+        .execute()
+        .data
+    )
+    if not rows:
+        raise HTTPException(404, "Utterance not found")
+    utterance = rows[0]
+    db.table("media_caption_tracks").delete().eq(
+        "owner_id", str(principal.owner_id)
+    ).eq("asset_id", str(utterance["asset_id"])).execute()
+    return utterance
 
 
 @router.post("/edits", status_code=201)
@@ -839,6 +976,7 @@ def get_edit_captions(
         utterances = _utterances(db, principal, UUID(asset_id))
         utterances_by_asset[asset_id] = utterances
         all_utterances.extend(utterances)
+    _attach_speakers(db, principal, all_utterances)
     source_language = _source_language(all_utterances)
     resolved_language = language or source_language
 

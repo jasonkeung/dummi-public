@@ -7,6 +7,7 @@ from backend.media.storage import BlobStore, derivative_key
 
 from ..queue import Job, MediaQueue
 from .edit_render import render_edit
+from .keyframes import describe_keyframes
 from .metadata import extract_metadata
 from .proxy import JPEG, MP4, M4A, photo_preview, video_derivatives
 from .source import download
@@ -53,12 +54,15 @@ def generate_proxy(
     queue.upsert_derivatives(job, ready)
     if "audio" in ready and os.getenv("MEDIA_ENABLE_TRANSCRIBE", "1") != "0":
         queue.enqueue_asset_job(job, "transcribe")
+    if "proxy" in ready and os.getenv("MEDIA_ENABLE_KEYFRAMES", "1") != "0":
+        queue.enqueue_asset_job(job, "describe_keyframes")
 
 
 HANDLERS: dict[str, Handler] = {
     "extract_metadata": metadata,
     "generate_proxy": generate_proxy,
     "transcribe": transcribe,
+    "describe_keyframes": describe_keyframes,
     "render_edit": render_edit,
 }
 

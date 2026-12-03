@@ -15,7 +15,6 @@ import type {FrameState, ShopFrameState, WalkerFrameState} from './types';
  * Rendering contract: mount this INSIDE `<ThreeCanvas>` from `@remotion/three`.
  */
 
-const SKY = '#efe6d6';
 const CREAM = '#fff8ec';
 const WOOD = '#8a6344';
 const PANTS = '#4c4139';
@@ -76,6 +75,7 @@ const CameraRig: FC<{camera: FrameState['camera']}> = ({camera: cameraState}) =>
   const apply = (): void => {
     camera.position.set(px, py, pz);
     camera.lookAt(lx, ly, lz);
+    camera.rotateZ(cameraState.roll ?? 0);
     const perspective = camera as THREE.PerspectiveCamera;
     if (perspective.isPerspectiveCamera) {
       perspective.fov = fov;
@@ -472,6 +472,48 @@ const ShopSignboard: FC<{shop: ShopFrameState}> = ({shop}) => {
   );
 };
 
+// Paint repeatable stone joints and fine stucco without putting extra geometry
+// at the wall and pavement edges, where it could catch the ink pass.
+function makeSurfaceTexture(surface: 'brick' | 'pavers'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const brick = surface === 'brick';
+  const columns = brick ? 3 : 2;
+  const rows = brick ? 6 : 2;
+  const width = canvas.width / columns;
+  const height = canvas.height / rows;
+
+  ctx.fillStyle = brick ? '#e5e5e5' : '#c8c8c8';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let row = 0; row < rows; row++) {
+    for (let col = -1; col < columns; col++) {
+      const tile = (col + columns) % columns;
+      const shade = 238 + hashString(`${surface}-${row}-${tile}`) % 17;
+      const x = (col + (brick && row % 2 ? 0.5 : 0)) * width;
+      const y = row * height;
+      ctx.fillStyle = `rgb(${shade} ${shade} ${shade})`;
+      ctx.fillRect(x + 1, y + 1, width - 2, height - 2);
+    }
+  }
+
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  let seed = 89173;
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const shade = pixels.data[i] - (seed >>> 29);
+    pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = shade;
+  }
+  ctx.putImageData(pixels, 0, 0);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(brick ? 2 : 13, brick ? 2 : 1);
+  texture.anisotropy = 4;
+  return texture;
+}
+
 // ---------------------------------------------------------------------------
 // Shop
 // ---------------------------------------------------------------------------
@@ -479,7 +521,8 @@ const ShopSignboard: FC<{shop: ShopFrameState}> = ({shop}) => {
 const ShopBuilding: FC<{
   shop: ShopFrameState;
   windowTexture: THREE.Texture;
-}> = ({shop, windowTexture}) => {
+  wallTexture: THREE.Texture;
+}> = ({shop, windowTexture, wallTexture}) => {
   const pulseScale = 1 + shop.pulse * 0.04;
   const dim = shop.dimmed ? 0.62 : 1;
 
@@ -504,7 +547,7 @@ const ShopBuilding: FC<{
       {/* Building body */}
       <mesh position={[0, 1.15, 0]}>
         <boxGeometry args={[2.7, 2.3, 2.1]} />
-        <meshStandardMaterial color={wall} roughness={0.92} />
+        <meshStandardMaterial color={wall} map={wallTexture} roughness={0.92} />
       </mesh>
 
       {/* Base trim + plinth */}
@@ -1104,16 +1147,11 @@ const StreetLamp: FC<{x: number; flip: number}> = ({x, flip}) => {
   );
 };
 
-const Street: FC = () => {
+const Street: FC<{pavingTexture: THREE.Texture}> = ({pavingTexture}) => {
   const laneDashes = useMemo(
     () => Array.from({length: 9}, (_, index) => -9.6 + index * 2.4),
     [],
   );
-  const pavingJoints = useMemo(
-    () => Array.from({length: 15}, (_, index) => -10.5 + index * 1.5),
-    [],
-  );
-
   return (
     <group>
       {/* Warm grass / plaza base */}
@@ -1134,13 +1172,10 @@ const Street: FC = () => {
         <meshStandardMaterial color="#e5dac8" roughness={0.95} />
       </mesh>
 
-      {/* Paving joints */}
-      {pavingJoints.map((x) => (
-        <mesh key={`joint-${x}`} position={[x, 0.162, 1.35]}>
-          <boxGeometry args={[0.022, 0.006, 2.24]} />
-          <meshStandardMaterial color="#d5c7b1" roughness={0.95} />
-        </mesh>
-      ))}
+      <mesh position={[0, 0.1605, 1.35]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[26, 2.3]} />
+        <meshStandardMaterial color="#e5dac8" map={pavingTexture} roughness={0.95} />
+      </mesh>
 
       {/* Curb edge */}
       <mesh position={[0, 0.095, 2.58]}>
@@ -1199,49 +1234,84 @@ const Street: FC = () => {
 // World
 // ---------------------------------------------------------------------------
 
+const SKY_VERTEX = /* glsl */ `
+  varying vec3 skyDirection;
+  void main() {
+    skyDirection = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SKY_FRAGMENT = /* glsl */ `
+  uniform vec3 horizon;
+  uniform vec3 zenith;
+  varying vec3 skyDirection;
+  void main() {
+    float altitude = smoothstep(-0.035, 0.29, normalize(skyDirection).y);
+    gl_FragColor = vec4(mix(horizon, zenith, altitude), 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+const SkyGradient: FC<{sunset: number}> = ({sunset}) => {
+  const uniforms = useMemo(() => ({
+    horizon: new THREE.Uniform(new THREE.Color()),
+    zenith: new THREE.Uniform(new THREE.Color()),
+  }), []);
+  uniforms.horizon.value.set(mixColor('#e4edee', '#eda87a', sunset));
+  uniforms.zenith.value.set(mixColor('#6a9be8', '#70568d', sunset));
+  return (
+    <mesh renderOrder={-10}>
+      <sphereGeometry args={[65, 20, 12]} />
+      <shaderMaterial
+        side={THREE.BackSide}
+        depthWrite={false}
+        depthTest={false}
+        toneMapped={false}
+        vertexShader={SKY_VERTEX}
+        fragmentShader={SKY_FRAGMENT}
+        uniforms={uniforms}
+      />
+    </mesh>
+  );
+};
+
 export const World3D: FC<{state: FrameState}> = ({state}) => {
   const windowTexture = useMemo(() => makeWindowTexture(), []);
+  const wallTexture = useMemo(() => makeSurfaceTexture('brick'), []);
+  const pavingTexture = useMemo(() => makeSurfaceTexture('pavers'), []);
 
-  useEffect(() => {
-    return () => {
-      windowTexture.dispose();
-    };
-  }, [windowTexture]);
+  useEffect(() => () => {
+    windowTexture.dispose();
+    wallTexture.dispose();
+    pavingTexture.dispose();
+  }, [windowTexture, wallTexture, pavingTexture]);
 
-  // When the data chart takes over the foreground, cool and dim the ambient
-  // just enough that the chart pops without losing the miniature world.
-  const chartDim = clamp01((state.chartFocus - 0.7) / 0.3);
-  const hemisphereIntensity = 1.1 - chartDim * 0.12;
-  const keyIntensity = 1.35 - chartDim * 0.18;
-  const fillIntensity = 0.45 + chartDim * 0.08;
+  const {sunset} = state;
+  const fill = mixColor('#7488c4', '#4b4a82', sunset);
 
   return (
     <>
-      <color attach="background" args={[SKY]} />
-      <fog attach="fog" args={[SKY, 18, 34]} />
+      <SkyGradient sunset={sunset} />
+      <fog attach="fog" args={[mixColor('#e4edee', '#eda87a', sunset), 15, 35]} />
 
-      <hemisphereLight
-        args={['#fff8ea', '#c7b299', hemisphereIntensity]}
-      />
+      <hemisphereLight args={[mixColor('#dce9ff', '#d2abc7', sunset), fill, 1.37 - sunset * 0.15]} />
       <directionalLight
-        position={[8, 14, 10]}
-        intensity={keyIntensity}
-        color="#fff3dc"
+        position={[8, 14 - 9 * sunset, 10 - 4 * sunset]}
+        intensity={1.75 - sunset * 0.1}
+        color={mixColor('#fff2d6', '#ffb36b', sunset)}
       />
-      <directionalLight
-        position={[-8, 6, 4]}
-        intensity={fillIntensity}
-        color="#d6e6ff"
-      />
+      <directionalLight position={[-8, 6, 4]} intensity={0.5 + sunset * 0.22} color={fill} />
 
       <CameraRig camera={state.camera} />
-      <Street />
+      <Street pavingTexture={pavingTexture} />
 
       {state.shops.map((shop) => (
         <ShopBuilding
           key={shop.id}
           shop={shop}
           windowTexture={windowTexture}
+          wallTexture={wallTexture}
         />
       ))}
 

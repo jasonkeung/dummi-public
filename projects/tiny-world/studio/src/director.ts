@@ -13,18 +13,12 @@
  *   - sidewalk band z = 1.6 … 2.4
  *   - road band z = 2.6 … 6.5
  *
- * Narrative clock (22 s @ 30 fps = 660 frames), six hard-cut shots:
- *   0 …  74  hook_in_media_res   Day 1 rush, wide low angle
- *  75 … 164  medium_moss        Moss & Mug medium orbit
- * 165 … 299  closeup_customer   hero hits SOLD OUT, diverts to Peach
- * 300 … 449  wide_crowd         time-lapse Days 2 → 5
- * 450 … 539  medium_peach       Days 6 → 7, Peach & Blue
- * 540 … 659  chart_payoff       Day 7 close, cash chart reveal
+ * The demo uses a 22-second shot table. Recorded episodes supply their own shot windows.
  */
 
 import { DAILY_RENT, DAYS, START_CASH, shops } from '../../simulation.mjs'
 import type { SimEvent, ShopDecision, WorldTrace } from '../../simulation.mjs'
-import { SHOP_X, VIDEO_DURATION_FRAMES, VIDEO_FPS } from './types'
+import { SHOP_X, VIDEO_FPS } from './types'
 import type {
   ActiveThoughtState,
   AudioCue,
@@ -35,6 +29,7 @@ import type {
   NarrationSegment,
   ShopFrameState,
   ShotId,
+  ShotWindow,
   WalkerFrameState,
 } from './types'
 
@@ -57,15 +52,13 @@ const HERO_ID = 9001
 // Shot table
 // ---------------------------------------------------------------------------
 
-type ShotWindow = { id: ShotId; start: number; end: number }
-
 const SHOT_WINDOWS: readonly ShotWindow[] = [
-  { id: 'hook_in_media_res', start: 0, end: 75 },
-  { id: 'medium_moss', start: 75, end: 165 },
-  { id: 'closeup_customer', start: 165, end: 300 },
-  { id: 'wide_crowd', start: 300, end: 450 },
-  { id: 'medium_peach', start: 450, end: 540 },
-  { id: 'chart_payoff', start: 540, end: 660 },
+  { id: 'hook_in_media_res', startFrame: 0, endFrame: 75 },
+  { id: 'medium_moss', startFrame: 75, endFrame: 165 },
+  { id: 'closeup_customer', startFrame: 165, endFrame: 300 },
+  { id: 'wide_crowd', startFrame: 300, endFrame: 450 },
+  { id: 'medium_peach', startFrame: 450, endFrame: 540 },
+  { id: 'chart_payoff', startFrame: 540, endFrame: 660 },
 ]
 
 const SHOP_SHORT_NAMES: readonly [string, string, string] = ['MOSS', 'PEACH', 'BLUE']
@@ -111,7 +104,7 @@ export function isLlmTrace(world: WorldTrace): boolean {
 const CROWD_BY_SHOT: Record<ShotId, number> = {
   hook_in_media_res: 30,
   medium_moss: 18,
-  closeup_customer: 12,
+  closeup_customer: 0,
   wide_crowd: 30,
   medium_peach: 20,
   chart_payoff: 14,
@@ -131,6 +124,8 @@ type WorldSummary = {
   winnerIndex: ShopIndex
   day1Prices: [number, number, number]
   day2Prices: [number, number, number]
+  dayFourSecond?: number
+  daySevenUndercut: boolean
   /** Lowest price any shop charged on any day (the bottom of the price war). */
   minPrice: number
   /** Every shop finished below its starting cash. */
@@ -150,6 +145,13 @@ function summarizeWorld(world: WorldTrace): WorldSummary {
   ]
   const day1Prices: [number, number, number] = [3, 6, 7]
   const day2Prices: [number, number, number] = [3, 6, 7]
+  const dayFour = world.events.find((event) => event.type === 'open' && event.day === 4)
+  const daySix = world.events.find((event) => event.type === 'open' && event.day === 6)
+  const daySeven = world.events.find((event) => event.type === 'open' && event.day === 7)
+  const dayFourSecond = dayFour?.type === 'open' ? dayFour.decisions[1]?.price : undefined
+  const daySevenUndercut = daySix?.type === 'open' && daySeven?.type === 'open'
+    && daySix.decisions.every((decision) => decision.price === daySix.decisions[1].price)
+    && daySeven.decisions[1].price < Math.min(daySeven.decisions[0].price, daySeven.decisions[2].price)
   let minPrice = Number.POSITIVE_INFINITY
 
   for (const event of world.events) {
@@ -208,6 +210,8 @@ function summarizeWorld(world: WorldTrace): WorldSummary {
     winnerIndex,
     day1Prices,
     day2Prices,
+    dayFourSecond,
+    daySevenUndercut,
     minPrice: Number.isFinite(minPrice) ? minPrice : 0,
     allLost,
     llm,
@@ -242,10 +246,9 @@ function spokenPrice(price: number): string {
   return PRICE_WORDS[price] ?? formatDollar(price)
 }
 
-/** "10 grand" reads faster than "$10,000" and stays exact for round cash. */
 function spokenStartCash(): string {
   const thousands = START_CASH / 1000
-  return Number.isInteger(thousands) ? `${thousands} grand` : formatDollar(START_CASH)
+  return thousands === 10 ? 'ten thousand dollars' : formatDollar(START_CASH)
 }
 
 function formatSignedDollar(amount: number): string {
@@ -261,217 +264,26 @@ function topHookFor(shot: ShotId, summary: WorldSummary): string | null {
   return '3 SHOPS. 1 WINNER.'
 }
 
-function captionPlanFor(shot: ShotId, summary: WorldSummary): readonly CaptionBeat[] {
-  if (summary.allLost) return allLostCaptionPlan(shot, summary)
-
-  const busiest = summary.busiestIndex
-  const winner = summary.winnerIndex
-  const busiestName = SHOP_SHORT_NAMES[busiest]
-  const winnerName = SHOP_SHORT_NAMES[winner]
-  const busiestTone = SHOP_TONES[busiest]
-  const winnerTone = SHOP_TONES[winner]
-  const busiestNet = summary.net[busiest]
-  const winnerNet = summary.net[winner]
-
-  switch (shot) {
-    case 'hook_in_media_res':
-      if (busiestNet < 0) {
-        return [
-          { word: 'THE', tone: 'default' },
-          { word: 'BUSIEST', tone: busiestTone },
-          { word: 'SHOP', tone: 'default' },
-          { word: 'ON', tone: 'default' },
-          { word: 'THE', tone: 'default' },
-          { word: 'STREET', tone: 'default' },
-          { word: 'LOST', tone: 'loss' },
-          { word: 'MONEY.', tone: 'loss' },
-        ]
-      }
-      if (winner !== busiest) {
-        return [
-          { word: 'THE', tone: 'default' },
-          { word: 'BUSIEST', tone: busiestTone },
-          { word: 'SHOP', tone: 'default' },
-          { word: 'DID', tone: 'default' },
-          { word: 'NOT', tone: 'loss' },
-          { word: 'WIN.', tone: 'loss' },
-        ]
-      }
-      return [
-        { word: 'THREE', tone: 'default' },
-        { word: 'SHOPS.', tone: 'default' },
-        { word: 'SEVEN', tone: 'default' },
-        { word: 'DAYS.', tone: 'default' },
-        { word: 'ONE', tone: winnerTone },
-        { word: 'WINNER.', tone: 'profit' },
-      ]
-
-    case 'medium_moss':
-      return [
-        { word: 'MOSS', tone: 'moss' },
-        { word: 'PRICED', tone: 'default' },
-        { word: 'COFFEE', tone: 'default' },
-        { word: 'AT', tone: 'default' },
-        { word: `$${summary.day1Prices[0]}`, tone: 'moss' },
-        { word: 'AND', tone: 'default' },
-        { word: 'PACKED', tone: 'default' },
-        { word: 'THE', tone: 'default' },
-        { word: 'LINE.', tone: 'default' },
-      ]
-
-    case 'closeup_customer':
-      return [
-        { word: 'ONE', tone: 'default' },
-        { word: 'CUSTOMER', tone: 'default' },
-        { word: 'HITS', tone: 'default' },
-        { word: 'SOLD', tone: 'loss' },
-        { word: 'OUT,', tone: 'loss' },
-        { word: 'AND', tone: 'default' },
-        { word: 'WALKS', tone: 'default' },
-        { word: 'TO', tone: 'default' },
-        { word: 'PEACH', tone: 'peach' },
-        { word: 'FOR', tone: 'default' },
-        { word: `$${summary.day2Prices[1]}.`, tone: 'peach' },
-      ]
-
-    case 'wide_crowd':
-      return [
-        { word: 'ZOOM', tone: 'default' },
-        { word: 'OUT:', tone: 'default' },
-        { word: 'HUNDREDS', tone: 'default' },
-        { word: 'OF', tone: 'default' },
-        { word: 'CUSTOMERS.', tone: 'default' },
-        { word: 'EVERY', tone: 'default' },
-        { word: 'DAY.', tone: 'default' },
-        { word: 'SAME', tone: 'default' },
-        { word: 'GAME.', tone: 'default' },
-      ]
-
-    case 'medium_peach':
-      return [
-        { word: 'RENT', tone: 'loss' },
-        { word: 'IS', tone: 'default' },
-        { word: `$${DAILY_RENT}`, tone: 'loss' },
-        { word: 'A', tone: 'default' },
-        { word: 'DAY.', tone: 'default' },
-        { word: 'THIN', tone: 'default' },
-        { word: 'MARGINS', tone: 'default' },
-        { word: 'BLEED', tone: 'loss' },
-        { word: 'CASH.', tone: 'default' },
-      ]
-
-    case 'chart_payoff':
-      if (busiest !== winner && busiestNet < 0) {
-        return [
-          { word: busiestName, tone: busiestTone },
-          { word: 'SOLD', tone: 'default' },
-          { word: `${summary.totalSold[busiest]}—`, tone: busiestTone },
-          { word: 'LOST', tone: 'loss' },
-          { word: `${formatDollar(busiestNet)}.`, tone: 'loss' },
-          { word: winnerName, tone: winnerTone },
-          { word: 'WON', tone: winnerNet >= 0 ? 'profit' : 'default' },
-          { word: `${formatSignedDollar(winnerNet)}!`, tone: winnerNet >= 0 ? 'profit' : 'loss' },
-        ]
-      }
-      return [
-        { word: winnerName, tone: winnerTone },
-        { word: 'SOLD', tone: 'default' },
-        { word: `${summary.totalSold[winner]}`, tone: winnerTone },
-        { word: 'CUPS', tone: 'default' },
-        { word: 'AND', tone: 'default' },
-        { word: 'FINISHED', tone: 'default' },
-        { word: `${formatSignedDollar(winnerNet)}!`, tone: winnerNet >= 0 ? 'profit' : 'loss' },
-      ]
-  }
+function captionTone(word: string, shot: ShotId, summary: WorldSummary): CaptionTone {
+  const name = summary.labels.findIndex((label) => label.toLowerCase() === word.toLowerCase())
+  if (name >= 0) return SHOP_TONES[name]
+  if (/^(lost|losing|undercut|nuclear|rent|bleed|dry|betrayed|down|seventy-dollar)$/i.test(word)
+      || (shot === 'chart_payoff' && summary.allLost && /^\d+$/.test(word))) return 'loss'
+  if (/^(cash|won|winner)$/i.test(word)) return 'profit'
+  return 'default'
 }
 
-/**
- * Price War / "all lost" beat: the whole street undercuts itself into the red.
- * Every number here comes straight from the trace (day-1 prices, the lowest
- * price ever charged, and the three real net cash differences).
- */
-function allLostCaptionPlan(shot: ShotId, summary: WorldSummary): readonly CaptionBeat[] {
-  const [best, second, worst] = finishingOrder(summary)
-  const label = (index: ShopIndex): string => summary.labels[index].toUpperCase()
-  const tone = (index: ShopIndex): CaptionTone => SHOP_TONES[index]
-  const cashPunch = `$${Math.round(START_CASH / 1000)}K`
+const captionWords = (text: string): string[] =>
+  text.match(/[+-]?\$?\d+(?:,\d{3})*|[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []
 
-  switch (shot) {
-    case 'hook_in_media_res':
-      return [
-        { word: 'THREE', tone: 'default' },
-        { word: summary.llm ? 'AIS' : 'SHOPS', tone: 'default' },
-        { word: 'GOT', tone: 'default' },
-        { word: cashPunch, tone: 'default' },
-        { word: 'ALL', tone: 'default' },
-        { word: 'THREE', tone: 'default' },
-        { word: 'LOST', tone: 'loss' },
-        { word: 'MONEY.', tone: 'loss' },
-      ]
-
-    case 'medium_moss':
-      return [
-        { word: 'DAY', tone: 'default' },
-        { word: '1', tone: 'default' },
-        { word: 'OPENED', tone: 'default' },
-        { word: 'CALM', tone: 'default' },
-        { word: `$${summary.day1Prices[0]}`, tone: tone(0) },
-        { word: `$${summary.day1Prices[1]}`, tone: tone(1) },
-        { word: 'AND', tone: 'default' },
-        { word: `$${summary.day1Prices[2]}.`, tone: tone(2) },
-      ]
-
-    case 'closeup_customer':
-      return [
-        { word: 'THEN', tone: 'default' },
-        { word: 'THEY', tone: 'default' },
-        { word: 'STARTED', tone: 'default' },
-        { word: 'UNDERCUTTING', tone: 'loss' },
-        { word: 'ALL', tone: 'default' },
-        { word: 'THE', tone: 'default' },
-        { word: 'WAY', tone: 'default' },
-        { word: 'DOWN', tone: 'loss' },
-        { word: 'TO', tone: 'default' },
-        { word: `$${summary.minPrice}.`, tone: 'loss' },
-      ]
-
-    case 'wide_crowd':
-      return [
-        { word: 'EVERY', tone: 'default' },
-        { word: 'DAY', tone: 'default' },
-        { word: 'THIN', tone: 'default' },
-        { word: 'MARGINS', tone: 'default' },
-        { word: 'BLED', tone: 'loss' },
-        { word: 'MORE', tone: 'loss' },
-        { word: 'CASH.', tone: 'loss' },
-      ]
-
-    case 'medium_peach':
-      return [
-        { word: 'RENT', tone: 'loss' },
-        { word: 'IS', tone: 'default' },
-        { word: `$${DAILY_RENT}`, tone: 'loss' },
-        { word: 'A', tone: 'default' },
-        { word: 'DAY.', tone: 'default' },
-        { word: 'NOBODY', tone: 'default' },
-        { word: 'ESCAPED', tone: 'loss' },
-        { word: 'THE', tone: 'default' },
-        { word: 'PRICE', tone: 'loss' },
-        { word: 'WAR.', tone: 'loss' },
-      ]
-
-    case 'chart_payoff':
-      // Best finisher first, then the two who lost more — all three real nets.
-      return [
-        { word: label(best), tone: tone(best) },
-        { word: 'LOST', tone: 'loss' },
-        { word: `${formatDollar(summary.net[best])}`, tone: 'loss' },
-        { word: label(second), tone: tone(second) },
-        { word: `${formatDollar(summary.net[second])}`, tone: 'loss' },
-        { word: label(worst), tone: tone(worst) },
-        { word: `${formatDollar(summary.net[worst])}.`, tone: 'loss' },
-      ]
-  }
+function captionPlanFor(window: ShotWindow, summary: WorldSummary): CaptionBeat[] {
+  const words = window.words?.length
+    ? window.words.map((entry) => entry.word)
+    : captionWords(window.text ?? narrationForShot(window.id, summary))
+  return words.map((word) => ({
+    word: word.toUpperCase(),
+    tone: captionTone(word, window.id, summary),
+  }))
 }
 
 // ---------------------------------------------------------------------------
@@ -503,24 +315,50 @@ function hash32(value: number): number {
 // Shot / timeline
 // ---------------------------------------------------------------------------
 
-function findShot(frame: number): ShotWindow {
-  for (const window of SHOT_WINDOWS) {
-    if (frame < window.end) return window
+function findShot(frame: number, windows: readonly ShotWindow[]): ShotWindow {
+  for (const window of windows) {
+    if (frame < window.endFrame) return window
   }
-  return SHOT_WINDOWS[SHOT_WINDOWS.length - 1]
+  return windows[windows.length - 1]
 }
 
 function shotProgress(frame: number, window: ShotWindow): number {
-  const last = window.end - 1
-  if (last <= window.start) return 0
-  return clamp((frame - window.start) / (last - window.start), 0, 1)
+  const last = window.endFrame - 1
+  if (last <= window.startFrame) return 0
+  return clamp((frame - window.startFrame) / (last - window.startFrame), 0, 1)
+}
+
+function wordFrame(window: ShotWindow, word: string, fallback: number, last = false): number {
+  const words = window.words ?? []
+  const matches = words.filter((entry) => entry.word.toLowerCase() === word)
+  const match = matches[last ? matches.length - 1 : 0]
+  return match ? window.startFrame + match.startFrame : localToFrame(window, fallback)
+}
+
+function impactFrame(window: ShotWindow, priceWar: boolean): number {
+  if (window.id === 'closeup_customer') {
+    return wordFrame(window, priceWar ? 'undercut' : 'sold', HERO_APPROACH_END) - 1
+  }
+  return wordFrame(window, 'betrayed', 0.7) - 1
+}
+
+function heroProgress(window: ShotWindow, local: number, shock: number): number {
+  const impact = shotProgress(shock, window)
+  return local < impact
+    ? lerp(0, HERO_APPROACH_END, local / Math.max(0.01, impact))
+    : lerp(HERO_APPROACH_END, 1, (local - impact) / Math.max(0.01, 1 - impact))
 }
 
 /**
  * Day + intra-day progress for each shot. All values are honest fractions of
  * the simulation clock, so shop state, cash and walkers always agree.
  */
-function timeline(shot: ShotId, local: number): { day: number; dayProgress: number } {
+function timeline(
+  shot: ShotId,
+  local: number,
+  dayChange?: number,
+  priceWar = false,
+): { day: number; dayProgress: number } {
   switch (shot) {
     case 'hook_in_media_res':
       // In media res: the Day 1 rush is already underway.
@@ -528,16 +366,22 @@ function timeline(shot: ShotId, local: number): { day: number; dayProgress: numb
     case 'medium_moss':
       return { day: 1, dayProgress: lerp(0.2, 0.95, local) }
     case 'closeup_customer':
+      if (dayChange !== undefined && local >= dayChange) {
+        return { day: 4, dayProgress: lerp(0.12, 0.62, (local - dayChange) / Math.max(0.01, 1 - dayChange)) }
+      }
       return { day: 2, dayProgress: lerp(0.12, 0.62, local) }
     case 'wide_crowd': {
-      // Days 2 → 5 flow past in one elevated sweep.
-      const absolute = lerp(2.15, 5.5, local)
+      // The narrated price war returns to matching prices by Days 5 and 6.
+      const absolute = priceWar ? lerp(4.62, 6.1, local) : lerp(2.15, 5.5, local)
       const day = clamp(Math.floor(absolute), 1, DAYS)
       return { day, dayProgress: clamp(absolute - day, 0, 1) }
     }
     case 'medium_peach': {
       // Days 6 → 7, settling just before the final close.
-      const absolute = lerp(6.1, 7.9, local)
+      const change = dayChange ?? 0.5
+      const absolute = local < change
+        ? lerp(6.1, 7, local / Math.max(0.01, change))
+        : lerp(7, 7.9, (local - change) / Math.max(0.01, 1 - change))
       const day = clamp(Math.floor(absolute), 1, DAYS)
       return { day, dayProgress: clamp(absolute - day, 0, 1) }
     }
@@ -707,6 +551,7 @@ function buildShops(
   day: number,
   dayProgress: number,
   shot: ShotId,
+  heroShock: boolean,
 ): [ShopFrameState, ShopFrameState, ShopFrameState] {
   const progress = clamp(dayProgress, 0, 1)
 
@@ -720,7 +565,7 @@ function buildShops(
 
     // The close-up is a stylised "primer" beat: Moss & Mug has just flipped its
     // SOLD OUT sign, so the hero (and the crowd) visibly divert to Peach Press.
-    if (shot === 'closeup_customer' && index === 0) {
+    if (heroShock && index === 0) {
       sold = cupsPrepared
       cupsLeft = 0
     }
@@ -953,48 +798,71 @@ function heroWalker(pose: HeroPose): WalkerFrameState {
 // Camera
 // ---------------------------------------------------------------------------
 
-function cameraFor(shot: ShotId, local: number, heroX: number, heroZ: number): CameraSpec {
-  const t = easeInOutCubic(clamp(local, 0, 1))
+function impactRoll(framesSinceImpact: number): number {
+  if (framesSinceImpact < 0 || framesSinceImpact >= 7) return 0
+  return 0.05 * (1 - framesSinceImpact / 7) ** 2 * Math.cos(framesSinceImpact * 1.3)
+}
+
+function cameraFor(shot: ShotId, local: number, hero: HeroPose | null, kick: number): CameraSpec {
+  // A linear component keeps the camera creeping through the eased endpoints.
+  const glide = 0.3 * local + 0.7 * (1 - (1 - local) ** 2)
+  const tilt = 3.5 * Math.PI / 180
 
   switch (shot) {
     case 'hook_in_media_res':
       return {
-        position: [lerp(-6.2, -5.2, t), lerp(3.4, 3.2, t), lerp(7.8, 7.2, t)],
-        lookAt: [-1.2, 1.0, -0.4],
+        position: [lerp(-5.4, -4.5, glide), lerp(3.55, 3.2, glide), lerp(10, 9.1, glide)],
+        lookAt: [-0.9, 1.16, -0.5],
         fov: 44,
       }
-    case 'medium_moss':
-      return {
-        position: [lerp(-5.6, -2.6, t), lerp(2.5, 2.3, t), lerp(4.4, 4.2, t)],
-        lookAt: [SHOP_X[0], 1.1, -0.8],
-        fov: 40,
-      }
-    case 'closeup_customer':
-      // Track the hero's X and Z so they stay centered with the shop awning & SOLD OUT sign behind them.
-      return {
-        position: [heroX - 0.5, 2.15, heroZ + 4.3],
-        lookAt: [heroX, 1.15, heroZ - 0.8],
-        fov: 42,
-      }
+    case 'medium_moss': {
+      const position: CameraSpec['position'] = [
+        lerp(-5.6, -2.6, glide), lerp(2.5, 2.3, glide), lerp(4.4, 4.2, glide),
+      ]
+      const lookAt: CameraSpec['lookAt'] = [SHOP_X[0], 1.1, -0.28]
+      return { position, lookAt, fov: 40, dofStrength: 2.5, focusDistance: distance(position, lookAt) }
+    }
+    case 'closeup_customer': {
+      const x = hero?.x ?? SHOP_X[0]
+      const y = hero?.y ?? 0
+      const z = hero?.z ?? COUNTER_Z
+      const position: CameraSpec['position'] = [
+        x + lerp(0.48, -0.24, glide), lerp(1.48, 1.27, glide) + y * 0.48, z + lerp(3.15, 2.75, glide),
+      ]
+      // Frame the shop sign above the customer, while the focus plane tracks their eyes.
+      const lookAt: CameraSpec['lookAt'] = [x, 1.12 + y * 0.55, z - 0.26]
+      const eyes: CameraSpec['lookAt'] = [x, 0.88 + y, z + 0.14]
+      const focusDistance = lookAt.reduce((dot, axis, index) =>
+        dot + (axis - position[index]) * (eyes[index] - position[index]), 0) / distance(position, lookAt)
+      return { position, lookAt, fov: 38, roll: tilt + kick, dofStrength: 4.2, focusDistance }
+    }
     case 'wide_crowd':
       return {
-        position: [lerp(0.0, 2.2, t), lerp(7.6, 6.8, t), lerp(11.2, 10.6, t)],
-        lookAt: [0, 0.6, 0.2],
-        fov: 44,
+        position: [lerp(-0.9, 1.15, glide), lerp(6.4, 7.6, glide), lerp(10.3, 11.6, glide)],
+        lookAt: [0, 0.7, 0.1],
+        fov: 47,
       }
-    case 'medium_peach':
+    case 'medium_peach': {
+      const position: CameraSpec['position'] = [
+        lerp(2.8, 1.2, glide), lerp(2.7, 2.35, glide), lerp(5.8, 4.9, glide),
+      ]
+      const lookAt: CameraSpec['lookAt'] = [0.65, 1.15, -0.3]
       return {
-        position: [lerp(3.2, 1.4, t), lerp(3.0, 2.7, t), lerp(5.8, 5.2, t)],
-        lookAt: [1.6, 1.0, -0.6],
-        fov: 40,
+        position, lookAt, fov: 40, roll: -tilt * (0.25 + 0.75 * glide) - kick,
+        dofStrength: 2.5, focusDistance: distance(position, lookAt),
       }
+    }
     case 'chart_payoff':
       return {
-        position: [lerp(-1.2, 0.0, t), lerp(8.2, 8.8, t), lerp(12.2, 12.8, t)],
+        position: [lerp(-1.6, 0.0, glide), lerp(8.15, 7.7, glide), lerp(12.6, 12.05, glide)],
         lookAt: [0, 0.5, 0],
         fov: 46,
       }
   }
+}
+
+function distance(from: CameraSpec['position'], to: CameraSpec['lookAt']): number {
+  return Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])
 }
 
 function chartFocusFor(shot: ShotId, local: number): number {
@@ -1004,33 +872,35 @@ function chartFocusFor(shot: ShotId, local: number): number {
     case 'medium_peach':
       return 0.45
     case 'chart_payoff':
-      return lerp(0.45, 1.0, easeInOutCubic(clamp(local, 0, 1)))
+      return lerp(0.45, 1.0, easeInOutCubic(clamp(local * 3, 0, 1)))
     default:
       return 0
   }
 }
 
 function activeThoughtFor(
-  shot: ShotId,
-  local: number,
+  window: ShotWindow,
+  frame: number,
   shopStates: [ShopFrameState, ShopFrameState, ShopFrameState],
 ): ActiveThoughtState | null {
+  const shot = window.id
+  const local = shotProgress(frame, window)
   let targetIndex: ShopIndex | null = null
   let start = 0
   let end = 1
 
   if (shot === 'medium_moss') {
     targetIndex = 0
-    start = 0.14
+    start = shotProgress(wordFrame(window, 'claude', 0.14), window)
     end = 0.92
   } else if (shot === 'wide_crowd') {
     targetIndex = 2
-    start = 0.24
+    start = shotProgress(wordFrame(window, 'crowd', 0.24), window)
     end = 0.82
   } else if (shot === 'medium_peach') {
     targetIndex = 1
-    start = 0.12
-    end = 0.9
+    start = shotProgress(wordFrame(window, 'truce', 0.12), window)
+    end = 0.98
   }
 
   if (targetIndex === null || local < start || local > end) return null
@@ -1062,18 +932,18 @@ function captionFor(
   frame: number,
   summary: WorldSummary,
 ): CaptionWordState | null {
-  const plan = captionPlanFor(window.id, summary)
-  if (plan.length === 0) return null
-
-  const span = window.end - window.start
+  const plan = captionPlanFor(window, summary)
+  const timings = window.words
+  const local = frame - window.startFrame
+  const span = window.endFrame - window.startFrame
   for (let index = 0; index < plan.length; index++) {
-    const start = window.start + Math.floor((index * span) / plan.length)
-    const end = window.start + Math.floor(((index + 1) * span) / plan.length)
-    const isLast = index === plan.length - 1
-    if (frame < end || isLast) {
-      const beat = plan[index]
-      const progress = clamp((frame - start) / Math.max(1, end - start), 0, 1)
-      return { word: beat.word, tone: beat.tone, wordProgress: progress }
+    const start = timings?.[index]?.startFrame ?? Math.floor((index * span) / plan.length)
+    const end = timings?.[index + 1]?.startFrame ?? timings?.[index]?.endFrame
+      ?? Math.floor(((index + 1) * span) / plan.length)
+    if (local >= start && local < end) {
+      const voiceEnd = timings?.[index]?.endFrame ?? end
+      if (local >= voiceEnd + 4) return null
+      return { ...plan[index], wordProgress: clamp((local - start) / Math.max(1, voiceEnd - start), 0, 1) }
     }
   }
 
@@ -1084,21 +954,33 @@ function captionFor(
 // Public API
 // ---------------------------------------------------------------------------
 
-export function getFrameState(world: WorldTrace, frame: number, fps = VIDEO_FPS): FrameState {
+export function getFrameState(
+  world: WorldTrace,
+  frame: number,
+  fps = VIDEO_FPS,
+  shotWindows?: ShotWindow[],
+): FrameState {
+  const windows = shotWindows?.length ? shotWindows : SHOT_WINDOWS
   const safeFrame = Number.isFinite(frame) ? Math.floor(frame) : 0
-  const clampedFrame = clamp(safeFrame, 0, VIDEO_DURATION_FRAMES - 1)
+  const clampedFrame = clamp(safeFrame, 0, windows[windows.length - 1].endFrame - 1)
   const safeFps = Number.isFinite(fps) && fps > 0 ? fps : VIDEO_FPS
 
   const summary = summarizeWorld(world)
-  const window = findShot(clampedFrame)
+  const window = findShot(clampedFrame, windows)
   const local = shotProgress(clampedFrame, window)
-  const { day, dayProgress } = timeline(window.id, local)
-
-  const hero = window.id === 'closeup_customer' ? heroAt(local, summary.day2Prices[1]) : null
-  const camera = cameraFor(window.id, local, hero ? hero.x : 0, hero ? hero.z : 1.0)
-
+  const priceWar = summary.allLost && summary.llm
+  const impact = impactFrame(window, priceWar)
+  const dayChange = priceWar && window.id === 'closeup_customer'
+    ? shotProgress(wordFrame(window, 'four', 0.72, true), window)
+    : priceWar && window.id === 'medium_peach' ? shotProgress(impact, window) : undefined
+  const { day, dayProgress } = timeline(window.id, local, dayChange, priceWar)
+  const heroLocal = heroProgress(window, local, impact)
   const context = dayContext(world, day)
-  const shopStates = buildShops(world, context, day, dayProgress, window.id)
+  const hero = window.id === 'closeup_customer' ? heroAt(heroLocal, context.prices[1]) : null
+  const kick = impactRoll(clampedFrame - impact)
+  const camera = cameraFor(window.id, local, hero, kick)
+
+  const shopStates = buildShops(world, context, day, dayProgress, window.id, hero?.mood === 'shocked')
   const walkers = buildCrowd(world, day, dayProgress, shopStates, window.id)
   if (hero) walkers.push(heroWalker(hero))
 
@@ -1114,8 +996,10 @@ export function getFrameState(world: WorldTrace, frame: number, fps = VIDEO_FPS)
     walkers,
     cashHistory: cashHistory(world, day, dayProgress),
     chartFocus: chartFocusFor(window.id, local),
+    sunset: window.id === 'wide_crowd' ? easeInOutCubic(local)
+      : Number(window.id === 'medium_peach' || window.id === 'chart_payoff'),
     caption: captionFor(window, clampedFrame, summary),
-    activeThought: activeThoughtFor(window.id, local, shopStates),
+    activeThought: activeThoughtFor(window, clampedFrame, shopStates),
   }
 }
 
@@ -1132,37 +1016,26 @@ const SFX_SRC = {
 } as const
 
 function localToFrame(window: ShotWindow, local: number): number {
-  return window.start + Math.round(local * (window.end - 1 - window.start))
+  return window.startFrame + Math.round(local * (window.endFrame - 1 - window.startFrame))
 }
 
-/** Sales inside a shot's visible day-window, mapped to frames, then thinned. */
-function purchaseBeatFrames(world: WorldTrace): number[] {
+/** Sales inside each street shot's visible day-window, mapped to frames. */
+function purchaseBeatFrames(world: WorldTrace, windows: readonly ShotWindow[], priceWar: boolean): number[] {
   const beats: number[] = []
-
-  const collect = (
-    window: ShotWindow,
-    day: number,
-    minProgress: number,
-    maxProgress: number,
-    toLocal: (progress: number) => number,
-  ): void => {
-    const context = dayContext(world, day)
-    for (let shop = 0; shop < SHOP_COUNT; shop++) {
-      for (const progress of context.saleProgress[shop as ShopIndex]) {
-        if (progress >= minProgress && progress <= maxProgress) {
-          beats.push(localToFrame(window, toLocal(progress)))
-        }
-      }
+  for (const window of windows) {
+    if (window.id !== 'hook_in_media_res' && window.id !== 'medium_moss' && window.id !== 'medium_peach') continue
+    const change = priceWar ? shotProgress(impactFrame(window, priceWar), window) : undefined
+    let previous = timeline(window.id, 0, change)
+    let sales = dayContext(world, previous.day).saleProgress.flat()
+    for (let frame = window.startFrame + 1; frame < window.endFrame; frame++) {
+      const current = timeline(window.id, shotProgress(frame, window), change)
+      const newDay = current.day !== previous.day
+      if (newDay) sales = dayContext(world, current.day).saleProgress.flat()
+      const since = newDay ? 0 : previous.dayProgress
+      if (sales.some((sale) => sale > since && sale <= current.dayProgress)) beats.push(frame)
+      previous = current
     }
   }
-
-  // Media-res hook and Moss close-up both show the Day 1 rush.
-  collect(SHOT_WINDOWS[0], 1, 0.55, 0.95, (p) => (p - 0.55) / 0.4)
-  collect(SHOT_WINDOWS[1], 1, 0.2, 0.95, (p) => (p - 0.2) / 0.75)
-  // Peach close-up shows the tail of Day 6 then most of Day 7.
-  collect(SHOT_WINDOWS[4], 6, 0.1, 1.0, (p) => (p - 0.1) / 1.8)
-  collect(SHOT_WINDOWS[4], 7, 0.0, 0.9, (p) => (p + 0.9) / 1.8)
-
   return thinBeats(beats)
 }
 
@@ -1180,13 +1053,13 @@ function thinBeats(beats: number[]): number[] {
   return out
 }
 
-/** Day boundaries (starts of Days 3, 4, 5) inside the wide-crowd time-lapse. */
-function wideCrowdDayBoundaryFrames(window: ShotWindow): number[] {
+/** Day boundaries inside the wide-crowd time-lapse. */
+function wideCrowdDayBoundaryFrames(window: ShotWindow, priceWar: boolean): number[] {
   const frames: number[] = []
-  let previousDay = timeline('wide_crowd', 0).day
-  const last = window.end - 1
-  for (let frame = window.start + 1; frame <= last; frame++) {
-    const day = timeline('wide_crowd', shotProgress(frame, window)).day
+  let previousDay = timeline('wide_crowd', 0, undefined, priceWar).day
+  const last = window.endFrame - 1
+  for (let frame = window.startFrame + 1; frame <= last; frame++) {
+    const day = timeline('wide_crowd', shotProgress(frame, window), undefined, priceWar).day
     if (day !== previousDay) {
       frames.push(frame)
       previousDay = day
@@ -1197,51 +1070,43 @@ function wideCrowdDayBoundaryFrames(window: ShotWindow): number[] {
 
 /** First frame in `chart_payoff` where the cash chart is essentially revealed. */
 function chartRevealFrame(window: ShotWindow): number {
-  for (let frame = window.start; frame < window.end; frame++) {
+  for (let frame = window.startFrame; frame < window.endFrame; frame++) {
     if (chartFocusFor(window.id, shotProgress(frame, window)) >= 0.95) return frame
   }
-  return window.end - 1
+  return window.endFrame - 1
 }
 
-export function getAudioCues(world: WorldTrace): AudioCue[] {
+export function getAudioCues(world: WorldTrace, shotWindows?: ShotWindow[]): AudioCue[] {
+  const windows = shotWindows?.length ? shotWindows : SHOT_WINDOWS
+  const summary = summarizeWorld(world)
+  const priceWar = summary.allLost && summary.llm
   const cues: AudioCue[] = []
 
-  // Camera-cut whooshes at every shot boundary (75, 165, 300, 450, 540).
-  SHOT_WINDOWS.slice(1).forEach((window, index) => {
-    cues.push({ id: `whoosh-${index + 1}`, frame: window.start, src: SFX_SRC.whoosh, volume: 0.8 })
+  windows.slice(1).forEach((window, index) => {
+    cues.push({ id: `whoosh-${index + 1}`, frame: window.startFrame, src: SFX_SRC.whoosh, volume: 0.3 })
   })
 
-  // The primer-trick close-up: SOLD OUT buzz, then the cash chime at Peach.
-  const closeup = SHOT_WINDOWS[2]
-  cues.push({
-    id: 'soldout-hero',
-    frame: localToFrame(closeup, HERO_APPROACH_END),
-    src: SFX_SRC.soldout,
-    volume: 0.85,
-  })
-  cues.push({
-    id: 'chime-hero-buy',
-    frame: localToFrame(closeup, HERO_TRAVEL_END),
-    src: SFX_SRC.chime,
-    volume: 0.85,
-  })
+  for (const window of windows) {
+    if (window.id === 'closeup_customer') {
+      const shock = impactFrame(window, priceWar)
+      const buy = lerp(shock, window.endFrame - 1, (HERO_TRAVEL_END - HERO_APPROACH_END) / (1 - HERO_APPROACH_END))
+      cues.push(
+        { id: 'soldout-hero', frame: shock, src: SFX_SRC.soldout, volume: 0.32 },
+        { id: 'chime-hero-buy', frame: Math.ceil(buy), src: SFX_SRC.chime, volume: 0.28 },
+      )
+    } else if (window.id === 'wide_crowd') {
+      wideCrowdDayBoundaryFrames(window, priceWar).forEach((frame, index) => {
+        cues.push({ id: `tick-day-${index + 1}`, frame, src: SFX_SRC.tick, volume: 0.22 })
+      })
+    } else if (window.id === 'medium_peach' && priceWar) {
+      cues.push({ id: 'betrayal', frame: impactFrame(window, priceWar), src: SFX_SRC.soldout, volume: 0.3 })
+    } else if (window.id === 'chart_payoff') {
+      cues.push({ id: 'chime-payoff', frame: chartRevealFrame(window), src: SFX_SRC.chime, volume: 0.32 })
+    }
+  }
 
-  // Soft pops on actual purchase beats (thinned & spaced).
-  purchaseBeatFrames(world).forEach((frame, index) => {
-    cues.push({ id: `pop-${index + 1}`, frame, src: SFX_SRC.pop, volume: 0.38 })
-  })
-
-  // Subtle ticks at each day boundary during the wide-crowd time-lapse.
-  wideCrowdDayBoundaryFrames(SHOT_WINDOWS[3]).forEach((frame, index) => {
-    cues.push({ id: `tick-day-${index + 1}`, frame, src: SFX_SRC.tick, volume: 0.3 })
-  })
-
-  // Cash chime lands the final chart payoff.
-  cues.push({
-    id: 'chime-payoff',
-    frame: chartRevealFrame(SHOT_WINDOWS[5]),
-    src: SFX_SRC.chime,
-    volume: 0.85,
+  purchaseBeatFrames(world, windows, priceWar).forEach((frame, index) => {
+    cues.push({ id: `pop-${index + 1}`, frame, src: SFX_SRC.pop, volume: 0.18 })
   })
 
   return cues.sort((a, b) => a.frame - b.frame)
@@ -1289,32 +1154,41 @@ function narrationForShot(shot: ShotId, summary: WorldSummary): string {
 
 /** Price-war narration (mirrored in `voiceover.mjs`). */
 function allLostNarrationForShot(shot: ShotId, summary: WorldSummary): string {
-  const [best] = finishingOrder(summary)
+  const [best, second, worst] = finishingOrder(summary)
+  const [firstLabel, secondLabel, thirdLabel] = summary.labels
+  const [firstPrice, secondPrice, thirdPrice] = summary.day1Prices
+  const [dayTwoFirst, dayTwoSecond] = summary.day2Prices
+  const coffeeStreetEpisode = firstLabel === 'Claude' && secondLabel === 'GPT' && thirdLabel === 'Gemini'
+    && summary.dayFourSecond === summary.minPrice && summary.daySevenUndercut
 
   switch (shot) {
-    case 'hook_in_media_res': {
-      const who = summary.llm ? 'Three AIs' : 'Three shops'
-      return `${who}, ${spokenStartCash()} each, all lost money.`
+    case 'hook_in_media_res':
+      return `I gave ${firstLabel}, ${secondLabel}, and ${thirdLabel} ${spokenStartCash()} to run competing coffee shops—and all three lost money.`
+
+    case 'medium_moss': {
+      const prices = secondPrice === thirdPrice
+        ? `${secondLabel} and ${thirdLabel} charge ${spokenPrice(secondPrice)}.`
+        : `${secondLabel} charges ${spokenPrice(secondPrice)}, and ${thirdLabel} charges ${spokenPrice(thirdPrice)}.`
+      return `Day one starts calm. ${firstLabel} charges ${spokenPrice(firstPrice)} bucks, ${prices} Everyone's making cash.`
     }
 
-    case 'medium_moss':
-      return `Day 1 opened at ${spokenPrice(summary.day1Prices[0])}, ${spokenPrice(
-        summary.day1Prices[1],
-      )}, and ${spokenPrice(summary.day1Prices[2])} dollars.`
-
     case 'closeup_customer':
-      return `Then they started undercutting, all the way down to ${spokenPrice(
-        summary.minPrice,
-      )} dollars.`
+      if (coffeeStreetEpisode && dayTwoFirst === dayTwoSecond && dayTwoFirst < Math.min(firstPrice, secondPrice)) {
+        return `Then day two hits. ${firstLabel} and ${secondLabel} both undercut to ${spokenPrice(dayTwoFirst)} dollars—stealing the street. By day four, ${secondLabel} goes nuclear at ${spokenPrice(summary.minPrice)}.`
+      }
+      return `Then they started undercutting, all the way down to ${spokenPrice(summary.minPrice)} dollars.`
 
     case 'wide_crowd':
-      return 'Every day, thin margins bled more cash.'
+      return 'You see, when three rivals fight over the exact same crowd, every dollar you cut forces the others to match.'
 
-    case 'medium_peach':
-      return `Rent is ${formatDollar(DAILY_RENT)} a day, and nobody escaped the price war.`
+    case 'medium_peach': {
+      const rent = DAILY_RENT === 70 ? 'seventy-dollar' : `${DAILY_RENT}-dollar`
+      const betrayal = coffeeStreetEpisode ? ` They even called a truce—until ${secondLabel} betrayed them on day seven.` : ''
+      return `With ${rent} rent, thin margins bleed everyone dry.${betrayal}`
+    }
 
     case 'chart_payoff':
-      return `${summary.labels[best]} lost least, but all three lost money.`
+      return `Nobody profited. ${summary.labels[worst]} lost ${Math.round(-summary.net[worst])}, ${summary.labels[second]} lost ${Math.round(-summary.net[second])}, and ${summary.labels[best]} only won by losing the least—down ${Math.round(-summary.net[best])}.`
   }
 }
 
@@ -1322,8 +1196,8 @@ export function getNarrationScript(world: WorldTrace): NarrationSegment[] {
   const summary = summarizeWorld(world)
   return SHOT_WINDOWS.map((window) => ({
     shot: window.id,
-    startFrame: window.start,
-    endFrame: window.end,
+    startFrame: window.startFrame,
+    endFrame: window.endFrame,
     text: narrationForShot(window.id, summary),
   }))
 }

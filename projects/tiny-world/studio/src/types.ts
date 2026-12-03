@@ -19,6 +19,9 @@ export type CameraSpec = {
   position: [number, number, number]
   lookAt: [number, number, number]
   fov: number
+  roll?: number
+  dofStrength?: number
+  focusDistance?: number
 }
 
 export type ShopFrameState = {
@@ -83,6 +86,7 @@ export type FrameState = {
   walkers: WalkerFrameState[]
   cashHistory: [number[], number[], number[]]
   chartFocus: number
+  sunset: number
   caption: CaptionWordState | null
   activeThought: ActiveThoughtState | null
 }
@@ -92,6 +96,24 @@ export type AudioCue = {
   frame: number
   src: string
   volume: number
+}
+
+/** Word timings are relative to the beginning of their audio clip. */
+export type WordWindow = {
+  word: string
+  startFrame: number
+  endFrame: number
+}
+
+/** Start-inclusive, end-exclusive composition frames. */
+export type ShotWindow = {
+  id: ShotId
+  startFrame: number
+  endFrame: number
+  durationFrames?: number
+  src?: string
+  text?: string
+  words?: WordWindow[]
 }
 
 export type NarrationSegment = {

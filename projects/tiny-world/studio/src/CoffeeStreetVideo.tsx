@@ -12,11 +12,15 @@ import {demo} from '../../simulation.mjs';
 import type {WorldTrace} from '../../simulation.mjs';
 import {OverlayHUD} from './OverlayHUD';
 import {World3D} from './World3D';
+import {PostFX} from './PostFX';
+import type {ShotWindow} from './types';
 import {getAudioCues, getFrameState} from './director';
 
 export type CoffeeStreetVideoProps = {
   seed?: number;
   trace?: WorldTrace;
+  shotWindows?: ShotWindow[];
+  durationInFrames?: number;
   voiceover?: Array<{startFrame: number; src: string; volume?: number}>;
 };
 
@@ -27,13 +31,14 @@ export type CoffeeStreetVideoProps = {
 export const CoffeeStreetVideo: React.FC<CoffeeStreetVideoProps> = ({
   seed = 42,
   trace,
+  shotWindows,
   voiceover,
 }) => {
   const world = useMemo(() => trace ?? demo(seed), [trace, seed]);
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
-  const state = useMemo(() => getFrameState(world, frame, fps), [world, frame, fps]);
-  const audioCues = useMemo(() => getAudioCues(world), [world]);
+  const state = useMemo(() => getFrameState(world, frame, fps, shotWindows), [world, frame, fps, shotWindows]);
+  const audioCues = useMemo(() => getAudioCues(world, shotWindows), [world, shotWindows]);
 
   return (
     <AbsoluteFill style={{backgroundColor: '#101828'}}>
@@ -48,6 +53,7 @@ export const CoffeeStreetVideo: React.FC<CoffeeStreetVideoProps> = ({
         }}
       >
         <World3D state={state} />
+        <PostFX camera={state.camera} />
       </ThreeCanvas>
       <OverlayHUD state={state} />
 

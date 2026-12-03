@@ -7,7 +7,7 @@
  * available: OpenAI `tts-1`, ElevenLabs, or the `edge-tts` CLI.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -75,10 +75,9 @@ function spokenPrice(price) {
   return PRICE_WORDS[price] ?? formatDollar(price)
 }
 
-/** "10 grand" reads faster than "$10,000" and stays exact for round cash. */
 function spokenStartCash() {
   const thousands = START_CASH / 1000
-  return Number.isInteger(thousands) ? `${thousands} grand` : formatDollar(START_CASH)
+  return thousands === 10 ? 'ten thousand dollars' : formatDollar(START_CASH)
 }
 
 /** Mirror of `summarizeWorld` in director.ts — keep both in sync. */
@@ -91,6 +90,13 @@ function summarizeWorld(world) {
   ]
   const day1Prices = [3, 6, 7]
   const day2Prices = [3, 6, 7]
+  const dayFour = world.events.find((event) => event.type === 'open' && event.day === 4)
+  const daySix = world.events.find((event) => event.type === 'open' && event.day === 6)
+  const daySeven = world.events.find((event) => event.type === 'open' && event.day === 7)
+  const dayFourSecond = dayFour?.type === 'open' ? dayFour.decisions[1]?.price : undefined
+  const daySevenUndercut = daySix?.type === 'open' && daySeven?.type === 'open'
+    && daySix.decisions.every((decision) => decision.price === daySix.decisions[1].price)
+    && daySeven.decisions[1].price < Math.min(daySeven.decisions[0].price, daySeven.decisions[2].price)
   let minPrice = Number.POSITIVE_INFINITY
 
   for (const event of world.events) {
@@ -141,6 +147,8 @@ function summarizeWorld(world) {
     winnerIndex,
     day1Prices,
     day2Prices,
+    dayFourSecond,
+    daySevenUndercut,
     minPrice: Number.isFinite(minPrice) ? minPrice : 0,
     allLost,
     llm,
@@ -155,32 +163,41 @@ function finishingOrder(summary) {
 
 /** Mirror of `allLostNarrationForShot` in director.ts — keep both in sync. */
 function allLostNarrationForShot(shot, summary) {
-  const [best] = finishingOrder(summary)
+  const [best, second, worst] = finishingOrder(summary)
+  const [firstLabel, secondLabel, thirdLabel] = summary.labels
+  const [firstPrice, secondPrice, thirdPrice] = summary.day1Prices
+  const [dayTwoFirst, dayTwoSecond] = summary.day2Prices
+  const coffeeStreetEpisode = firstLabel === 'Claude' && secondLabel === 'GPT' && thirdLabel === 'Gemini'
+    && summary.dayFourSecond === summary.minPrice && summary.daySevenUndercut
 
   switch (shot) {
-    case 'hook_in_media_res': {
-      const who = summary.llm ? 'Three AIs' : 'Three shops'
-      return `${who}, ${spokenStartCash()} each, all lost money.`
+    case 'hook_in_media_res':
+      return `I gave ${firstLabel}, ${secondLabel}, and ${thirdLabel} ${spokenStartCash()} to run competing coffee shops—and all three lost money.`
+
+    case 'medium_moss': {
+      const prices = secondPrice === thirdPrice
+        ? `${secondLabel} and ${thirdLabel} charge ${spokenPrice(secondPrice)}.`
+        : `${secondLabel} charges ${spokenPrice(secondPrice)}, and ${thirdLabel} charges ${spokenPrice(thirdPrice)}.`
+      return `Day one starts calm. ${firstLabel} charges ${spokenPrice(firstPrice)} bucks, ${prices} Everyone's making cash.`
     }
 
-    case 'medium_moss':
-      return `Day 1 opened at ${spokenPrice(summary.day1Prices[0])}, ${spokenPrice(
-        summary.day1Prices[1],
-      )}, and ${spokenPrice(summary.day1Prices[2])} dollars.`
-
     case 'closeup_customer':
-      return `Then they started undercutting, all the way down to ${spokenPrice(
-        summary.minPrice,
-      )} dollars.`
+      if (coffeeStreetEpisode && dayTwoFirst === dayTwoSecond && dayTwoFirst < Math.min(firstPrice, secondPrice)) {
+        return `Then day two hits. ${firstLabel} and ${secondLabel} both undercut to ${spokenPrice(dayTwoFirst)} dollars—stealing the street. By day four, ${secondLabel} goes nuclear at ${spokenPrice(summary.minPrice)}.`
+      }
+      return `Then they started undercutting, all the way down to ${spokenPrice(summary.minPrice)} dollars.`
 
     case 'wide_crowd':
-      return 'Every day, thin margins bled more cash.'
+      return 'You see, when three rivals fight over the exact same crowd, every dollar you cut forces the others to match.'
 
-    case 'medium_peach':
-      return `Rent is ${formatDollar(DAILY_RENT)} a day, and nobody escaped the price war.`
+    case 'medium_peach': {
+      const rent = DAILY_RENT === 70 ? 'seventy-dollar' : `${DAILY_RENT}-dollar`
+      const betrayal = coffeeStreetEpisode ? ` They even called a truce—until ${secondLabel} betrayed them on day seven.` : ''
+      return `With ${rent} rent, thin margins bleed everyone dry.${betrayal}`
+    }
 
     case 'chart_payoff':
-      return `${summary.labels[best]} lost least, but all three lost money.`
+      return `Nobody profited. ${summary.labels[worst]} lost ${Math.round(-summary.net[worst])}, ${summary.labels[second]} lost ${Math.round(-summary.net[second])}, and ${summary.labels[best]} only won by losing the least—down ${Math.round(-summary.net[best])}.`
   }
 }
 
@@ -261,20 +278,100 @@ function parseArgs(argv) {
   return opts
 }
 
-function edgeTtsAvailable() {
-  const result = spawnSync('edge-tts', ['--help'], { encoding: 'utf8' })
-  return result.error === undefined
+function edgeTtsPath() {
+  const result = spawnSync('which', ['edge-tts'], { encoding: 'utf8' })
+  return result.status === 0 ? result.stdout.trim() : null
 }
 
-function edgeTts(text, outFile, voice, rate) {
-  const result = spawnSync(
-    'edge-tts',
-    ['--text', text, '--voice', voice, '--rate', rate, '--write-media', outFile],
-    { encoding: 'utf8' },
-  )
+// Use the CLI's installed Python environment to request word boundaries. The
+// CLI itself defaults to sentence subtitles and exposes no word-boundary flag.
+const EDGE_WORD_TIMING = `
+import asyncio
+import json
+import sys
+import edge_tts
+
+async def main():
+    text, voice, rate, media = sys.argv[1:]
+    words = []
+    with open(media, "wb") as audio:
+        async for part in edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary").stream():
+            if part["type"] == "audio":
+                audio.write(part["data"])
+            elif part["type"] == "WordBoundary":
+                words.append({"word": part["text"], "offset": part["offset"], "duration": part["duration"]})
+    print(json.dumps(words))
+
+asyncio.run(main())
+`
+
+function edgeTts(cli, text, outFile, voice, rate) {
+  const shebang = readFileSync(cli, 'utf8').split('\n', 1)[0].match(/^#!\s*(\S*python[\d.]*)/)
+  const result = shebang
+    ? spawnSync(shebang[1], ['-c', EDGE_WORD_TIMING, text, voice, rate, outFile], { encoding: 'utf8' })
+    : spawnSync(cli, ['--text', text, '--voice', voice, '--rate', rate, '--write-media', outFile], { encoding: 'utf8' })
   if (result.error || result.status !== 0) {
     throw new Error(`edge-tts failed: ${result.error?.message ?? result.stderr}`)
   }
+  return shebang ? JSON.parse(result.stdout) : []
+}
+
+function probeDuration(file) {
+  const result = spawnSync('ffprobe', [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file,
+  ], { encoding: 'utf8' })
+  const duration = Number(result.stdout?.trim())
+  if (result.status !== 0 || !Number.isFinite(duration) || duration <= 0) {
+    throw new Error(`Unable to measure ${file}: ${result.error?.message ?? result.stderr}`)
+  }
+  return duration
+}
+
+function runFfmpeg(args) {
+  const result = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', ...args], { encoding: 'utf8' })
+  if (result.error || result.status !== 0) {
+    throw new Error(`ffmpeg failed: ${result.error?.message ?? result.stderr}`)
+  }
+  return result.stderr
+}
+
+// Edge includes long pauses between sentences and at the tail. Preserve a
+// short natural breath and apply the same edit to the word boundary clock.
+function tightenNarration(file, boundaries) {
+  const duration = probeDuration(file)
+  const report = runFfmpeg(['-i', file, '-af', 'silencedetect=n=-46dB:d=0.25', '-f', 'null', '-'])
+  const cuts = [...report.matchAll(/silence_start: ([\d.]+)[\s\S]*?silence_end: ([\d.]+)/g)]
+    .map(([, from, to]) => ({
+      start: Number(from) + 0.025,
+      end: Number(to) >= duration - 0.025 ? duration : Number(to) - 0.12,
+    }))
+  const spans = []
+  let start = 0
+  for (const cut of cuts) {
+    spans.push({ start, end: cut.start })
+    start = cut.end
+  }
+  if (start < duration) spans.push({ start, end: duration })
+
+  const tempo = 1.22
+  const trims = spans.map(({ start, end }, i) => `[0:a]atrim=start=${start}:end=${end},asetpts=PTS-STARTPTS[a${i}]`)
+  const inputs = spans.map((_, i) => `[a${i}]`).join('')
+  const filter = [...trims, `${inputs}concat=n=${spans.length}:v=0:a=1,atempo=${tempo}[voice]`].join(';')
+  const tightened = file.replace(/\.mp3$/, '.tight.mp3')
+  runFfmpeg(['-i', file, '-filter_complex', filter, '-map', '[voice]', '-b:a', '96k', tightened])
+  renameSync(tightened, file)
+
+  const toFrame = (ticks) => {
+    const time = ticks / 10_000_000
+    const removed = cuts.reduce((sum, { start, end }) => sum + Math.max(0, Math.min(time, end) - start), 0)
+    // The re-encoded MP3's gapless metadata accounts for encoder delay.
+    return (time - removed) * VIDEO_FPS / tempo
+  }
+  return boundaries.map(({ word, offset, duration }) => ({
+    word,
+    startFrame: Math.floor(toFrame(offset)),
+    endFrame: Math.ceil(toFrame(offset + duration)),
+  }))
 }
 
 async function openaiTts(text, outFile, voice) {
@@ -309,6 +406,13 @@ async function elevenlabsTts(text, outFile, voiceId, modelId) {
 }
 
 function chooseProvider() {
+  const cli = edgeTtsPath()
+  if (cli) {
+    const voice = process.env.TTS_VOICE ?? 'en-US-GuyNeural'
+    const rate = process.env.TTS_RATE ?? '+14%'
+    return { name: 'edge-tts', generate: (text, out) => edgeTts(cli, text, out, voice, rate) }
+  }
+
   if (process.env.OPENAI_API_KEY) {
     const voice = process.env.TTS_VOICE ?? 'onyx'
     return { name: 'openai', generate: (text, out) => openaiTts(text, out, voice) }
@@ -318,13 +422,6 @@ function chooseProvider() {
     const voiceId = process.env.ELEVENLABS_VOICE_ID ?? '21m00Tcm4TlvDq8ikWAM'
     const modelId = process.env.ELEVENLABS_MODEL_ID ?? 'eleven_monolingual_v1'
     return { name: 'elevenlabs', generate: (text, out) => elevenlabsTts(text, out, voiceId, modelId) }
-  }
-
-  if (edgeTtsAvailable()) {
-    const voice = process.env.TTS_VOICE ?? 'en-US-GuyNeural'
-    // Short-form needs a brisk read; +15% keeps every line inside its shot.
-    const rate = process.env.TTS_RATE ?? '+15%'
-    return { name: 'edge-tts', generate: (text, out) => edgeTts(text, out, voice, rate) }
   }
 
   console.error(
@@ -371,18 +468,44 @@ async function main() {
   const provider = chooseProvider()
   console.log(`Generating voiceover with ${provider.name} -> ${outDir}`)
 
-  const manifest = []
-  for (let i = 0; i < segments.length; i++) {
-    const segment = segments[i]
-    const file = `shot-${i}.mp3`
-    await provider.generate(segment.text, join(outDir, file))
-    manifest.push({ shot: segment.shot, startFrame: segment.startFrame, file })
-    console.log(`  wrote ${file}`)
-  }
+  const stage = mkdtempSync(join(outDir, '.voiceover-'))
+  const shots = []
+  let totalFrames = 0
 
-  const manifestPath = join(outDir, 'manifest.json')
-  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
-  console.log(`wrote ${manifestPath}`)
+  try {
+    for (let i = 0; i < segments.length; i++) {
+      const segment = segments[i]
+      const file = `shot-${i}.mp3`
+      const stagedFile = join(stage, file)
+      const boundaries = await provider.generate(segment.text, stagedFile)
+      const words = boundaries && tightenNarration(stagedFile, boundaries)
+      const durationSec = probeDuration(stagedFile)
+      const durationFrames = Math.ceil(durationSec * VIDEO_FPS) + 4
+      const startFrame = totalFrames
+      totalFrames += durationFrames
+      shots.push({
+        id: segment.shot,
+        startFrame,
+        endFrame: totalFrames,
+        durationFrames,
+        src: `audio/vo/${file}`,
+        text: segment.text,
+        ...(words?.length ? { words } : {}),
+      })
+      console.log(`  ${file} — ${durationSec}s, frames ${startFrame}–${totalFrames - 1}`)
+    }
+
+    const manifestPath = join(outDir, 'manifest.json')
+    writeFileSync(join(stage, 'manifest.json'), JSON.stringify({ totalFrames, shots }, null, 2) + '\n')
+    for (let i = 0; i < shots.length; i++) {
+      const file = `shot-${i}.mp3`
+      renameSync(join(stage, file), join(outDir, file))
+    }
+    renameSync(join(stage, 'manifest.json'), manifestPath)
+    console.log(`wrote ${manifestPath}`)
+  } finally {
+    rmSync(stage, { recursive: true, force: true })
+  }
 }
 
 main().catch((error) => {

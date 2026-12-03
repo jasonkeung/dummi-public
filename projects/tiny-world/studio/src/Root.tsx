@@ -12,6 +12,9 @@ export const RemotionRoot: React.FC = () => {
       fps={VIDEO_FPS}
       durationInFrames={VIDEO_DURATION_FRAMES}
       defaultProps={{seed: 42}}
+      calculateMetadata={({props}) => ({
+        durationInFrames: typeof props.durationInFrames === 'number' ? props.durationInFrames : VIDEO_DURATION_FRAMES,
+      })}
     />
   );
 };

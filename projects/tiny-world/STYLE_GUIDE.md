@@ -32,16 +32,49 @@ Never hold one static wide shot for 20 seconds. Cut and zoom dynamically to matc
 - **No outro dead air:** Never fade out or say "thanks for watching." Cut immediately after the final punch word or a 1-rule cliffhanger (*"What happens if we cap daily cups?"*).
 - **Loopable ending:** When possible, phrase the final beat so it flows seamlessly back into the opening hook on rewatch.
 
-## 6. Style Iteration Loop
+## 6. Production Craft Playbook (Stack, Look, Motion & Script)
+Distilled craft principles for making **Tiny World** shorts feel like crisp animated cinema instead of flat 3D demos:
+
+### Stack Boundaries (When to Use What)
+- **Three.js + `@react-three/fiber`:** 3D world, camera, lighting, procedural Canvas2D textures, optional free CC0 `.glb` props (e.g. Kenney kits), and animated characters (either low-poly 3D or 2D Canvas-drawn cartoon cards lit by scene light + casting ground shadows).
+- **`@react-three/postprocessing` (inside Three.js):** Screen-space **black ink outlines**, **selective Depth of Field (lens blur)**, HDR-only bloom, and neutral tone mapping.
+- **Remotion + React/HTML/SVG:** Frame-accurate timeline orchestration, 2D screen-space HUD (one-word captions, thought bubbles, live trajectory charts), audio mixing, and final MP4 export (`1080×1920`, or 2K `1440×2560` via `--scale 1.3333`).
+- **Blender:** Skip by default. Only reach for Blender if a hero prop or character truly needs custom sculpted geometry that procedural Three.js + Canvas2D textures can't express — and even then, export `.glb` and render inside Three.js.
+
+### Visual Polish (Killing the "Flat / Pastel" Look)
+- **Black ink outlines on 3D geometry:** `~3 px` near-black (`#0b0a0c`) screen-space outlines on silhouettes, depth jumps, and normal creases (skip flat wall/floor joins and the horizon). Run ink in its **own pass BEFORE blur** so DOF never wipes out lines; put self-outlined 2D cards on a `NOINK` layer.
+- **Selective Depth of Field (Blur):** Apply soft background blur (`~10–16 px` circle of confusion at 1080p) **only on close-ups and medium shots** (~1/3 of screen time), focused on the subject's eyes. Keep wide/establishing shots sharp.
+- **Lighting & Color Contrast:** Pair warm key light with **cool / violet-blue shadows** (never muddy grey/brown). Shift lighting across story acts (e.g., bright morning setup → golden hour or dusk tension on the climax). Keep painted shop signs unlit/emissive so side lighting never turns text grey.
+- **Procedural Canvas2D Textures:** Paint subtle brick, wood, stone, and roof seams onto Canvas2D textures rather than relying on flat solid-color boxes.
+- **No film grain:** Keep grain off — it bloats MP4 size ~4× and turns to compression mush on TikTok/Shorts.
+
+### Camera & Motion Craft
+- **No dead holds (≥ 4 frames):** Even during holds, add a subtle creeping push-in (`0.15–0.35%/frame`, bumping to `~0.6%/frame` on punch words).
+- **Smooth glides + snappy impacts:** Use `18–40 frame` ease-out glides for spatial transitions and save hard cuts for major location/act jumps. Use `4–5°` dutch tilts or `7-frame` decaying flip-kicks on sharp impact beats (e.g., `SOLD OUT!`, sudden betrayal, crash).
+- **Foreground framing:** Place recognizable foreground props (lamp post edge, awning corner) in ~1/3 of shots for instant parallax depth — never closer than ~2 m to the lens where they turn into unreadable cut-off blobs.
+- **Lead the audio:** Land visual reactions **0–3 frames before** the spoken word so sync feels snappy.
+
+### Scriptwriting & Audio-First Pacing
+- **Pacing target:** Steady, brisk narration at **~3.5–4.0 words/sec** (median ~3.7 wps), starting on **frame 1–4** with almost no dead air (<1 s of gaps >0.25 s across the whole short).
+- **Audio-first workflow:** Write script → generate voiceover → extract word timestamps (`words.json`) → lock camera moves, reactions, captions, and SFX cues directly to `words.json`.
+- **Tiny World beat structure:**
+  1. **Paradox hook (Sentence 1, 10–16 words):** State the surprising simulation result as fact, zero setup.
+  2. **Concrete setup (1–2 lines, present tense):** Numbers, prices, immediate stakes.
+  3. **Escalation (3–4 beats):** Each beat raises tension (e.g., undercut → price war → truce → final-day betrayal). Never narrate what the viewer already sees on screen.
+  4. **Mechanism pivot ("Wait — why?" / "You see..."):** Explain the *one* game-theory or math mechanism using a quick everyday analogy.
+  5. **Ironic payoff:** Cut cleanly on the final word (or a 1-rule cliffhanger).
+- **Audio mix & QA:** Target `-14 LUFS`, keep SFX/music bed ~`-6 dB` under voice, and check renders for black/white/frozen frames before posting.
+
+## 7. Style Iteration Loop
 Use this loop to continuously sharpen the channel's look and retention:
-1. **Capture:** Render a short test clip (or contact sheet of key frames) with `node projects/tiny-world/render.mjs --max-seconds 6`.
+1. **Capture:** Render a short test clip or keyframe contact sheet (`TMPDIR=/tmp npx remotion still ...`).
 2. **Critique:** Review on a phone-sized viewport — note what feels "website-y", flat, slow, or hard to read.
 3. **Codify:** Add or refine concrete rules in this `STYLE_GUIDE.md` (and log what changed below).
-4. **Build:** Delegate the next visual/camera/caption upgrade to coding agents with `STYLE_GUIDE.md` as required reading.
+4. **Build:** Delegate the next visual/camera/caption upgrade to DeepSeek Flash Latest with `STYLE_GUIDE.md` as required reading.
 5. **Re-render & Compare:** Render again and keep what clearly improves watchability.
 
 ## Iteration Log
 - **v0 (MVP baseline):** Playable Coffee Street sim + deterministic `1080×1920` MP4 exporter (`render.mjs`) with static wide view and multi-word caption bar.
 - **v1 (Remotion + Three.js 3D Studio):** Full-bleed `1080×1920` phone-video layout in `projects/tiny-world/studio/`, 6 dynamic 3D camera shots (including *in media res* hook, single-customer `SOLD OUT!` diversion close-up, wide crowd sweep, and spotlighted cash chart payoff), and one-word-at-a-time semantic captions.
-- **v2 (Honest Economics + Agent Thoughts):** Tuned `DAILY_RENT` to `$70` so the busiest shop (`$3`, 55 cups) sells out all 7 days yet loses `$105` while disciplined spillover (`$6`) profits `+$70`; added structured `{ price, cups, thought }` support in `simulation.mjs` + `generate.mjs`, data-driven hooks/captions in `director.ts`, glass thought bubbles in `OverlayHUD.tsx`, and tucked character eye depth in `World3D.tsx`.
-- **Next up (v3):** Add TTS voiceover + event-driven micro-SFX from `trace.json`, or extract the reusable studio shell to prototype Episode 2 (e.g. Dating Apps or another game-theory sim).
+- **v2 (Honest Economics + Agent Thoughts + Audio/LLM Trace):** Tuned `DAILY_RENT` to `$70`, added structured `{ price, cups, thought }` support, ran a real 7-day Claude 5.5 vs. GPT-6.2 Sol vs. Gemini 3.8 Flash trace (`trace-llm.json`), added procedural micro-SFX + `edge-tts` voiceover, and codified the Production Craft Playbook above.
+- **Next up (v3):** Apply the highest-impact look/pacing upgrades from Section 6 (screen-space black ink outlines + selective DOF blur + creeping push-ins / audio-first `words.json` timing) or build Episode 2 on this upgraded visual foundation.

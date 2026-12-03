@@ -1,20 +1,19 @@
 import hashlib
-import json
 from base64 import b64encode
-from collections import defaultdict
 from unittest.mock import create_autospec
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from supabase import ClientOptions, create_client
 
+from media import auth as media_auth
 from media.backfill import adopt_archive
 from media.router import router
 from media.storage import Blob, BlobStore, SignedPut, derivative_key
+from supabase_auth import AuthVerificationError
+from tests.fake_pg import FakePostgres
 
 OWNER = str(uuid4())
 OTHER = str(uuid4())
@@ -36,125 +35,35 @@ def bearer(token="owner-jwt"):
     return {"Authorization": f"Bearer {token}"}
 
 
-class FakeSupabase:
-    def __init__(self):
-        self.tables = defaultdict(list)
-        self.tables["media_devices"].append(
-            {
-                "id": DEVICE,
-                "owner_id": OWNER,
-                "name": "DJI",
-                "auto_clear_verified": False,
-                "created_at": CREATED,
-            }
-        )
-
-    def request(self, request):
-        assert request.url.host == "media.test"
-        path = request.url.path
-        if path == "/auth/v1/user":
-            token = request.headers["Authorization"]
-            if token not in ("Bearer owner-jwt", "Bearer other-jwt"):
-                return httpx.Response(
-                    401, json={"message": "Invalid JWT", "code": "bad_jwt"}
-                )
-            owner = token == "Bearer owner-jwt"
-            return httpx.Response(
-                200,
-                json={
-                    "id": OWNER if owner else OTHER,
-                    "email": "owner@example.invalid" if owner else "other@example.invalid",
-                    "aud": "authenticated",
-                    "app_metadata": {},
-                    "user_metadata": {},
-                    "created_at": CREATED,
-                },
-            )
-
-        assert request.headers["Authorization"] == "Bearer not-a-real-service-key"
-        payload = json.loads(request.content) if request.content else None
-        if path == "/rest/v1/rpc/register_media_asset":
-            return httpx.Response(
-                200,
-                json=self.register(
-                    {key.removeprefix("p_"): value for key, value in payload.items()}
-                ),
-            )
-
-        table = self.tables[path.removeprefix("/rest/v1/")]
-        if request.method == "POST":
-            row = {"id": str(uuid4()), "created_at": CREATED, **payload}
-            table.append(row)
-            return httpx.Response(201, json=[row])
-
-        params = request.url.params
-        rows = list(table)
-        for field, value in params.items():
-            if value.startswith("eq."):
-                rows = [row for row in rows if row[field] == value[3:]]
-            if value.startswith("in.("):
-                rows = [row for row in rows if row[field] in value[4:-1].split(",")]
-        if request.method == "PATCH":
-            for row in rows:
-                row.update(payload)
-        if request.method == "DELETE":
-            for row in rows:
-                table.remove(row)
-        for order in reversed(params.get("order", "").split(",")):
-            if order:
-                field, direction, *_ = order.split(".")
-                known = [row for row in rows if row.get(field) is not None]
-                rows = sorted(
-                    known, key=lambda row: row[field], reverse=direction == "desc"
-                ) + [row for row in rows if row.get(field) is None]
-        offset = int(params.get("offset", 0))
-        rows = rows[offset : offset + int(params.get("limit", len(rows)))]
-        columns = params.get("select", "*")
-        if columns != "*":
-            rows = [{field: row[field] for field in columns.split(",")} for row in rows]
-        return httpx.Response(200, json=rows)
-
-    def register(self, data):
-        assets = self.tables["media_assets"]
-        for asset in assets:
-            if (
-                asset["owner_id"] == data["owner_id"]
-                and asset["storage_key"] == data["storage_key"]
-            ):
-                return asset
-        asset = {"id": str(uuid4()), "created_at": CREATED, **data}
-        assets.append(asset)
-        self.tables["media_jobs"].extend(
-            {
-                "owner_id": data["owner_id"],
-                "asset_id": asset["id"],
-                "job_type": kind,
-                "created_at": CREATED,
-            }
-            for kind in ("extract_metadata", "generate_proxy")
-        )
-        return asset
+def _fake_verify(token: str) -> UUID:
+    if token == "owner-jwt":
+        return UUID(OWNER)
+    if token == "other-jwt":
+        return UUID(OTHER)
+    raise AuthVerificationError("Invalid JWT")
 
 
 @pytest.fixture
 def setup(monkeypatch):
     monkeypatch.setenv("MEDIA_OWNER_ID", OWNER)
-    service = FakeSupabase()
-    with httpx.Client(transport=httpx.MockTransport(service.request)) as transport:
-        db = create_client(
-            "https://media.test",
-            "not-a-real-service-key",
-            options=ClientOptions(
-                httpx_client=transport, auto_refresh_token=False, persist_session=False
-            ),
-        )
-        store = create_autospec(BlobStore, instance=True)
-        app = FastAPI()
-        app.state.media_supabase = db
-        app.state.media_blob_store = store
-        app.include_router(router, prefix="/api/media")
-        with TestClient(app, base_url="http://testserver/api/media/") as client:
-            yield client, db, service.tables, store
+    monkeypatch.setattr(media_auth, "verify_supabase_token", _fake_verify)
+    db = FakePostgres(created=CREATED)
+    db.tables["media_devices"].append(
+        {
+            "id": DEVICE,
+            "owner_id": OWNER,
+            "name": "DJI",
+            "auto_clear_verified": False,
+            "created_at": CREATED,
+        }
+    )
+    store = create_autospec(BlobStore, instance=True)
+    app = FastAPI()
+    app.state.db_pool = db
+    app.state.media_blob_store = store
+    app.include_router(router, prefix="/api/media")
+    with TestClient(app, base_url="http://testserver/api/media/") as client:
+        yield client, db, db.tables, store
 
 
 def new_token(client, *scopes):

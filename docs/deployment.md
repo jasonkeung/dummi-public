@@ -37,16 +37,19 @@ signed-in Games features:
 
 Set the API's environment at runtime. Use
 [its environment template](../projects/media/backend/.env.example) for the
-required names. Set `MEDIA_WEB_ORIGINS` to the new web origin. Use the Games
-and Media migration files with the chosen Supabase project, configure the
-OAuth return URL, and configure the scoped R2 bucket before enabling Media.
-Keep API service credentials out of build arguments.
+required names (`DATABASE_URL` for the Coolify PostgreSQL instance, `SUPABASE_URL`
+plus `SUPABASE_JWT_SECRET` or `SUPABASE_ANON_KEY` for Auth JWT verification).
+Set `MEDIA_WEB_ORIGINS` to the new web origin. Apply
+[standalone_schema.sql](../projects/media/backend/migrations/standalone_schema.sql)
+to the PostgreSQL database, configure the OAuth return URL in Supabase Auth, and
+configure the scoped R2 bucket before enabling Media. Keep API service credentials
+out of build arguments.
 
 Request the web root, `/games/wordle`, `/design`, `/media`, the Media manifest,
-and both health endpoints. With an isolated Supabase project, verify sign-in
-and one synthetic game history write and Media catalog read. The background
-Media worker is configured and deployed separately after Media storage and the
-job schema are ready.
+and both health endpoints. Verify sign-in and one synthetic game history write
+and Media catalog read. The background Media worker uses `DATABASE_URL` (on the
+same `coolify` Docker network as PostgreSQL) and is configured and deployed
+separately after Media storage and the job schema are ready.
 
 ## Canonical Media cutover
 

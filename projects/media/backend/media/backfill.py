@@ -1,14 +1,14 @@
 import argparse
-import os
 import re
 from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import psycopg
 from dotenv import load_dotenv
-from gotrue.errors import AuthApiError
-from postgrest.exceptions import APIError
-from supabase import Client, create_client
+from psycopg import Connection
+
+from db import connect
 
 from .catalog import AssetRegistration, media_format
 from .config import configured_blob_store, configured_owner_id
@@ -33,13 +33,13 @@ def _capture_time(filename: str, camera_timezone: ZoneInfo | None) -> datetime |
 
 def adopt_archive(
     store: BlobStore,
-    db: Client | None,
+    db: Connection | None,
     owner_id: UUID,
     *,
     prefix: str = "",
     camera_timezone: ZoneInfo | None = None,
 ) -> int:
-    """Count eligible objects and register them if a write client was supplied."""
+    """Count eligible objects and register them if a write connection was supplied."""
     count = 0
     for blob in store.list_prefix(prefix):
         source, separator, relative = blob.key.partition("/DCIM/")
@@ -98,35 +98,31 @@ def main() -> int:
         parser.error("Unknown camera timezone")
 
     load_dotenv(".env.local")
+    conn: Connection | None = None
     try:
         store = configured_blob_store()
-        db = None
         if args.apply:
-            url, key = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SERVICE_KEY")
-            if not url or not key:
-                parser.error(
-                    "Supabase service-role configuration is required for --apply"
-                )
-            db = create_client(url, key)
-            response = db.auth.admin.get_user_by_id(str(args.owner_id))
-            if (
-                response is None
-                or response.user is None
-                or args.owner_id != configured_owner_id()
-            ):
+            if args.owner_id != configured_owner_id():
                 parser.error("--owner-id must be the allowlisted owner")
+            try:
+                conn = connect()
+            except RuntimeError as exc:
+                parser.error(str(exc))
         count = adopt_archive(
             store,
-            db,
+            conn,
             args.owner_id,
             prefix=args.prefix,
             camera_timezone=camera_timezone,
         )
-    except (APIError, AuthApiError, StorageError):
+    except (psycopg.Error, StorageError):
         parser.exit(
             1,
             "Media backfill failed; it is safe to rerun after resolving the service error.\n",
         )
+    finally:
+        if conn is not None:
+            conn.close()
     print(f"{'Processed' if args.apply else 'Eligible'} objects: {count}")
     return 0
 

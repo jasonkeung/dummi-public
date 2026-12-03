@@ -97,21 +97,37 @@ class FakeQueue:
         self.upserts = []
         self.enqueued = []
 
-    def request(self, method, path, **kwargs):
-        params = kwargs.get("params") or {}
-        rows = self.assets if path == "media_assets" else self.derivatives
-        return FakeResponse(self._filter(rows, params))
+    def ready_derivatives(self, owner_id, kind):
+        result = {}
+        for row in self.derivatives:
+            if (
+                str(row.get("owner_id")) == str(owner_id)
+                and row.get("kind") == kind
+                and row.get("status") == "ready"
+                and row.get("asset_id")
+                and row.get("storage_key")
+            ):
+                result[UUID(str(row["asset_id"]))] = row["storage_key"]
+        return result
 
-    @staticmethod
-    def _filter(rows, params):
-        result = list(rows)
-        for field, value in params.items():
-            if field == "select":
-                continue
-            if isinstance(value, str) and value.startswith("eq."):
-                expected = value[3:]
-                result = [row for row in result if str(row.get(field)) == expected]
-        return [dict(row) for row in result]
+    def ready_derivative_ids(self, owner_id, kind):
+        return {
+            UUID(str(row["asset_id"]))
+            for row in self.derivatives
+            if str(row.get("owner_id")) == str(owner_id)
+            and row.get("kind") == kind
+            and row.get("status") == "ready"
+            and row.get("asset_id")
+        }
+
+    def video_asset_ids(self, owner_id):
+        return {
+            UUID(str(row["id"]))
+            for row in self.assets
+            if str(row.get("owner_id")) == str(owner_id)
+            and row.get("media_type") == "video"
+            and row.get("id")
+        }
 
     def upsert_derivatives(self, job, keys):
         self.upserts.append((job.owner_id, str(job.asset_id), dict(keys)))

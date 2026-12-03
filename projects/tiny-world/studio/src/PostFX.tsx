@@ -33,7 +33,7 @@ const inkShader = /* glsl */ `
   }
 `;
 
-export const PostFX: React.FC<{camera: CameraSpec}> = ({camera}) => {
+export const PostFX: React.FC<{camera: CameraSpec; multisampling?: number}> = ({camera, multisampling = 4}) => {
   const ink = useMemo(() => new Effect('InkOutlines', inkShader, {
     // A standalone convolution pass lets the subsequent lens pass blur ink
     // along with the rest of the world.
@@ -53,7 +53,7 @@ export const PostFX: React.FC<{camera: CameraSpec}> = ({camera}) => {
 
   // Preserve composer passes as the camera moves, rebuilding only on lens cuts.
   return useMemo(() => (
-    <EffectComposer multisampling={4}>
+    <EffectComposer multisampling={multisampling}>
       <primitive object={ink} />
       {dofStrength > 0 ? (
         <DepthOfField ref={dof} bokehScale={dofStrength} worldFocusRange={1.35} resolutionScale={0.4} />
@@ -61,5 +61,5 @@ export const PostFX: React.FC<{camera: CameraSpec}> = ({camera}) => {
       <Bloom luminanceThreshold={1} intensity={0.35} mipmapBlur />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
     </EffectComposer>
-  ), [dofStrength, ink]);
+  ), [dofStrength, ink, multisampling]);
 };

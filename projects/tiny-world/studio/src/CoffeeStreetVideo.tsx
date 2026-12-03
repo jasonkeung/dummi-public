@@ -1,24 +1,39 @@
 import {ThreeCanvas} from '@remotion/three';
-import {AbsoluteFill, useCurrentFrame, useVideoConfig} from 'remotion';
+import {
+  AbsoluteFill,
+  Audio,
+  Sequence,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
 import {useMemo} from 'react';
 import {demo} from '../../simulation.mjs';
+import type {WorldTrace} from '../../simulation.mjs';
 import {OverlayHUD} from './OverlayHUD';
 import {World3D} from './World3D';
-import {getFrameState} from './director';
+import {getAudioCues, getFrameState} from './director';
 
 export type CoffeeStreetVideoProps = {
   seed?: number;
+  trace?: WorldTrace;
+  voiceover?: Array<{startFrame: number; src: string; volume?: number}>;
 };
 
 /**
  * Coffee Street — full-bleed 9:16 phone video. Everything visible is either the
  * 3D street or the story overlay: no page, no card, no chrome.
  */
-export const CoffeeStreetVideo: React.FC<CoffeeStreetVideoProps> = ({seed = 42}) => {
-  const world = useMemo(() => demo(seed), [seed]);
+export const CoffeeStreetVideo: React.FC<CoffeeStreetVideoProps> = ({
+  seed = 42,
+  trace,
+  voiceover,
+}) => {
+  const world = useMemo(() => trace ?? demo(seed), [trace, seed]);
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   const state = useMemo(() => getFrameState(world, frame, fps), [world, frame, fps]);
+  const audioCues = useMemo(() => getAudioCues(world), [world]);
 
   return (
     <AbsoluteFill style={{backgroundColor: '#101828'}}>
@@ -35,6 +50,18 @@ export const CoffeeStreetVideo: React.FC<CoffeeStreetVideoProps> = ({seed = 42})
         <World3D state={state} />
       </ThreeCanvas>
       <OverlayHUD state={state} />
+
+      {audioCues.map((cue) => (
+        <Sequence key={cue.id} from={cue.frame}>
+          <Audio src={staticFile(cue.src)} volume={cue.volume} />
+        </Sequence>
+      ))}
+
+      {voiceover?.map((clip, index) => (
+        <Sequence key={`voiceover-${index}`} from={clip.startFrame}>
+          <Audio src={staticFile(clip.src)} volume={clip.volume ?? 1} />
+        </Sequence>
+      ))}
     </AbsoluteFill>
   );
 };

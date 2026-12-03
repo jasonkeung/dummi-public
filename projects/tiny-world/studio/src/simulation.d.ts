@@ -17,6 +17,7 @@ declare module '*simulation.mjs' {
   export interface ShopDecision {
     price: number
     cups: number
+    thought?: string
   }
 
   export interface OpenEvent {
@@ -77,6 +78,7 @@ declare module '*simulation.mjs' {
   export const START_CASH: number
   export const CUP_COST: number
   export const DAILY_RENT: number
+  export const MAX_THOUGHT_LENGTH: number
   export const shops: readonly ShopDef[]
 
   export function newWorld(seed: number, agents?: string[]): WorldTrace

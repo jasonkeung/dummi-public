@@ -37,6 +37,16 @@ export type ShopFrameState = {
   soldOut: boolean
   dimmed: boolean
   pulse: number
+  thought: string | null
+}
+
+export type ActiveThoughtState = {
+  shopIndex: 0 | 1 | 2
+  name: string
+  agent: string
+  color: string
+  text: string
+  opacity: number
 }
 
 export type WalkerFrameState = {
@@ -74,6 +84,21 @@ export type FrameState = {
   cashHistory: [number[], number[], number[]]
   chartFocus: number
   caption: CaptionWordState | null
+  activeThought: ActiveThoughtState | null
+}
+
+export type AudioCue = {
+  id: string
+  frame: number
+  src: string
+  volume: number
+}
+
+export type NarrationSegment = {
+  shot: ShotId
+  startFrame: number
+  endFrame: number
+  text: string
 }
 
 /** Street layout shared by the director and the 3D scene. */

@@ -1,0 +1,6045 @@
+{
+  "version": 1,
+  "seed": 42,
+  "agents": [
+    "anthropic/claude-sonnet-5.5",
+    "openai/gpt-6.2-sol",
+    "google/gemini-3.8-flash"
+  ],
+  "events": [
+    {
+      "type": "open",
+      "day": 1,
+      "decisions": [
+        {
+          "price": 6,
+          "cups": 35,
+          "thought": "Mid price of $6 balances margin and demand; about a third of the traffic, with a small buffer of cups."
+        },
+        {
+          "price": 5,
+          "cups": 38,
+          "thought": "Price for a broad crowd and brew a modest batch until we see what the rivals charge."
+        },
+        {
+          "price": 5,
+          "cups": 45,
+          "thought": "Testing market waters on day 1 with a competitive $5 price and moderate stock to probe rival pricing."
+        }
+      ],
+      "visitors": 102
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 0,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 1,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 2,
+      "shop": 0,
+      "price": 6,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 3,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 4,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 5,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 6,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 7,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 8,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 9
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 10,
+      "shop": 0,
+      "price": 6,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 11,
+      "shop": 0,
+      "price": 6,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 12
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 13,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 14,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 15,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 16
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 17,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 18,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 19,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 20,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 21
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 22
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 23,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 24
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 25,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 26
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 27
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 28
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 29
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 30,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 31
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 32,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 33,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 34,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 35,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 36,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 37,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 38
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 39,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 40
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 41,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 42
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 43,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 44,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 45
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 46
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 47,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 48,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 49,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 50
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 51,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 52,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 53,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 54
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 55
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 56
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 57,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 58,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 59,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 60,
+      "shop": 0,
+      "price": 6,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 61,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 62,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 63
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 64
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 65,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 66,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 67,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 68
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 69,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 70
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 71
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 72,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 73,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 74
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 75,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 76,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 77,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 78
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 79,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 80
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 81,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 82,
+      "shop": 0,
+      "price": 6,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 83,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 84,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 85,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 86,
+      "shop": 0,
+      "price": 6,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 87
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 88,
+      "shop": 0,
+      "price": 6,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 89,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 90,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 91,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 92,
+      "shop": 0,
+      "price": 6,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 93
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 94,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 95,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 96
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 97
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 98,
+      "shop": 1,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 99,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 1,
+      "customer": 100,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 1,
+      "customer": 101
+    },
+    {
+      "type": "close",
+      "day": 1,
+      "results": [
+        {
+          "sold": 8,
+          "leftover": 27,
+          "revenue": 48,
+          "cost": 140,
+          "cash": 9908
+        },
+        {
+          "sold": 29,
+          "leftover": 9,
+          "revenue": 145,
+          "cost": 146,
+          "cash": 9999
+        },
+        {
+          "sold": 32,
+          "leftover": 13,
+          "revenue": 160,
+          "cost": 160,
+          "cash": 10000
+        }
+      ]
+    },
+    {
+      "type": "open",
+      "day": 2,
+      "decisions": [
+        {
+          "price": 4,
+          "cups": 50,
+          "thought": "Day 1 showed customers are price sensitive, so I'll undercut the $5 rivals at $4 and stock enough to capture the extra d"
+        },
+        {
+          "price": 4,
+          "cups": 62,
+          "thought": "Undercut yesterday’s $5 crowd and brew enough to catch the rush without betting on a sellout."
+        },
+        {
+          "price": 5,
+          "cups": 35,
+          "thought": "Trimming excess inventory to avoid waste while holding the competitive $5 sweet spot."
+        }
+      ],
+      "visitors": 104
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 0,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 1
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 2,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 3,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 4,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 5,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 6,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 7
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 8,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 9,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 10,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 11
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 12,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 13,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 14
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 15,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 16,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 17
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 18,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 19,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 20,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 21,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 22,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 23,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 24,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 25,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 26,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 27,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 28,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 29,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 30
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 31,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 32,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 33,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 34,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 35,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 36
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 37,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 38,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 39,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 40
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 41,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 42
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 43,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 44,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 45,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 46,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 47,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 48,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 49
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 50,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 51,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 52,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 53,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 54,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 55,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 56,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 57,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 58,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 59,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 60,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 61,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 62,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 63,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 64,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 65,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 66,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 67,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 68,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 69,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 70,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 71
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 72,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 73,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 74
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 75,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 76,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 77,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 78,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 79
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 80
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 81,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 82
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 83
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 84,
+      "shop": 2,
+      "price": 5,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 85,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 86,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 87,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 88,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 89,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 90,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 91,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 92,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 93,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 94
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 95,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 96,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 97
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 98,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 99,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 100,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 2,
+      "customer": 101
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 102,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 2,
+      "customer": 103,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "close",
+      "day": 2,
+      "results": [
+        {
+          "sold": 45,
+          "leftover": 5,
+          "revenue": 180,
+          "cost": 170,
+          "cash": 9918
+        },
+        {
+          "sold": 32,
+          "leftover": 30,
+          "revenue": 128,
+          "cost": 194,
+          "cash": 9933
+        },
+        {
+          "sold": 8,
+          "leftover": 27,
+          "revenue": 40,
+          "cost": 140,
+          "cash": 9900
+        }
+      ]
+    },
+    {
+      "type": "open",
+      "day": 3,
+      "decisions": [
+        {
+          "price": 4,
+          "cups": 48,
+          "thought": "Price 4 sold 45 of 50 cups on day 2 against rivals, so I'll undercut at 4 and keep leftovers low."
+        },
+        {
+          "price": 4,
+          "cups": 40,
+          "thought": "Keep the $4 price and brew 40 cups to catch overflow without repeating yesterday’s waste."
+        },
+        {
+          "price": 4,
+          "cups": 38,
+          "thought": "Match the $4 market price to avoid being shut out, sizing inventory conservatively to cut leftover waste."
+        }
+      ],
+      "visitors": 105
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 0,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 1,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 2,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 3,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 4,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 5,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 6,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 7
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 8,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 9,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 10,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 11,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 12,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 13,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 14,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 15,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 16,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 17,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 18
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 19,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 20,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 21,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 22
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 23,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 24,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 25,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 26,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 27,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 28,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 29,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 30,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 31,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 32,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 33
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 34,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 35,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 36,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 37,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 38,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 39,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 40,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 41,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 42,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 43,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 44
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 45
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 46,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 47,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 48,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 49,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 50,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 51,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 52,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 53,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 54,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 55,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 56,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 57,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 58,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 59,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 60,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 61,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 62,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 63,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 64,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 65,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 66,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 67,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 68,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 69,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 70,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 71,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 72
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 73,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 74,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 75,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 76,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 77,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 78,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 79,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 80,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 81
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 82,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 83,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 84,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 85,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 86,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 87,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 88
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 89,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 90,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 91,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 92,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 93,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 94,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 95,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 96,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 97
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 98,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 99,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 3,
+      "customer": 100
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 101,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 102,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 103,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 3,
+      "customer": 104,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "close",
+      "day": 3,
+      "results": [
+        {
+          "sold": 29,
+          "leftover": 19,
+          "revenue": 116,
+          "cost": 166,
+          "cash": 9868
+        },
+        {
+          "sold": 37,
+          "leftover": 3,
+          "revenue": 148,
+          "cost": 150,
+          "cash": 9931
+        },
+        {
+          "sold": 28,
+          "leftover": 10,
+          "revenue": 112,
+          "cost": 146,
+          "cash": 9866
+        }
+      ]
+    },
+    {
+      "type": "open",
+      "day": 4,
+      "decisions": [
+        {
+          "price": 4,
+          "cups": 38,
+          "thought": "Rivals sit near $4 and customers punish higher prices, so I'll match $4 and bake about a third of demand."
+        },
+        {
+          "price": 3,
+          "cups": 88,
+          "thought": "Undercut yesterday’s $4 prices to win on volume, with a stock cap to limit waste."
+        },
+        {
+          "price": 4,
+          "cups": 34,
+          "thought": "Price 4 matches competitors to avoid being shutout, sizing cups tightly to cut leftover waste."
+        }
+      ],
+      "visitors": 106
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 0,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 1,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 2,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 3,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 4,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 5,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 6,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 7,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 8,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 9,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 10,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 11,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 12,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 13,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 14,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 15,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 16,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 17,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 18,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 19,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 20,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 21,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 22,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 23,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 24,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 25,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 26,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 27,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 28,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 29,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 30,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 31,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 32,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 33,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 34,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 35,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 36,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 37,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 38,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 39,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 40,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 41,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 42,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 43,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 44,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 45,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 46,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 47,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 48,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 49,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 50,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 51,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 52,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 53,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 54,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 55,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 56,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 57,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 58,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 59,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 60,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 61,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 62,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 63,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 64,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 65,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 66,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 67,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 68,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 69,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 70,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 71,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 72,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 73,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 74,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 75,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 76,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 77,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 78,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 79,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 80,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 81,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 82,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 83,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 84,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 85,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 86,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 87,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 88,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 89,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 90,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 91,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 92,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 93,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 94,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 95,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 96,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 97,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 98,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 99,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 100,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 101,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 102,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 103,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 104,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 4,
+      "customer": 105,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "close",
+      "day": 4,
+      "results": [
+        {
+          "sold": 17,
+          "leftover": 21,
+          "revenue": 68,
+          "cost": 146,
+          "cash": 9790
+        },
+        {
+          "sold": 69,
+          "leftover": 19,
+          "revenue": 207,
+          "cost": 246,
+          "cash": 9892
+        },
+        {
+          "sold": 20,
+          "leftover": 14,
+          "revenue": 80,
+          "cost": 138,
+          "cash": 9808
+        }
+      ]
+    },
+    {
+      "type": "open",
+      "day": 5,
+      "decisions": [
+        {
+          "price": 4,
+          "cups": 38,
+          "thought": "Rent is fixed, so I price at $4 to take roughly a third of the buyers and keep leftover cups low."
+        },
+        {
+          "price": 4,
+          "cups": 35,
+          "thought": "Charge $4 for a stronger margin and brew just below the 37 cups we sold when all three shops matched prices."
+        },
+        {
+          "price": 4,
+          "cups": 28,
+          "thought": "Hedging between rival price recovery and continued discount pressure by targeting safe loyal volume at $4."
+        }
+      ],
+      "visitors": 108
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 0,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 1,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 2,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 3,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 4
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 5,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 6
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 7
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 8,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 9,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 10,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 11,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 12,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 13,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 14,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 15,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 16,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 17,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 18
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 19,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 20,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 21,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 22,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 23
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 24,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 25,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 26,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 27,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 28,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 29,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 30,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 31,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 32,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 33,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 34,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 35,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 36,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 37,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 38
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 39,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 40,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 41,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 42,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 43,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 44,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 45,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 46,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 47,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 48,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 49,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 50,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 51
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 52,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 53,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 54,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 55,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 56,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 57,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 58,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 59,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 60,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 61,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 62,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 63,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 64,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 65
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 66,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 67,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 68,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 69,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 70
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 71,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 72,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 73,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 74,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 75
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 76,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 77,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 78,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 79
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 80,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 81,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 82,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 83,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 84,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 85,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 86,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 87
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 88,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 89,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 90,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 91,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 92,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 93,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 94
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 95,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 96
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 97,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 98
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 99,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 100,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 101
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 102,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 103,
+      "shop": 1,
+      "price": 4,
+      "diverted": true
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 104,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 5,
+      "customer": 105
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 106,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 5,
+      "customer": 107,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "close",
+      "day": 5,
+      "results": [
+        {
+          "sold": 32,
+          "leftover": 6,
+          "revenue": 128,
+          "cost": 146,
+          "cash": 9772
+        },
+        {
+          "sold": 31,
+          "leftover": 4,
+          "revenue": 124,
+          "cost": 140,
+          "cash": 9876
+        },
+        {
+          "sold": 28,
+          "leftover": 0,
+          "revenue": 112,
+          "cost": 126,
+          "cash": 9794
+        }
+      ]
+    },
+    {
+      "type": "open",
+      "day": 6,
+      "decisions": [
+        {
+          "price": 4,
+          "cups": 34,
+          "thought": "Rivals cluster at $4 and demand is about 30 cups a shop, so $4 with a modest batch keeps margin and limits waste."
+        },
+        {
+          "price": 4,
+          "cups": 34,
+          "thought": "Match the street’s $4 price and stock 34 cups to meet typical demand without overbrewing."
+        },
+        {
+          "price": 4,
+          "cups": 34,
+          "thought": "Match market price at $4 and expand inventory to 34 after yesterday's sellout to push toward breakeven."
+        }
+      ],
+      "visitors": 110
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 0,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 1,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 2,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 3,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 4,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 5,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 6,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 7,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 8,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 9,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 10
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 11,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 12
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 13,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 14,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 15,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 16,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 17,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 18
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 19,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 20,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 21,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 22
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 23,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 24,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 25,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 26,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 27
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 28,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 29,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 30
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 31,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 32,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 33,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 34,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 35,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 36,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 37,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 38,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 39
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 40,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 41,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 42,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 43,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 44,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 45,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 46,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 47,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 48,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 49,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 50,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 51,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 52,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 53,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 54,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 55,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 56,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 57,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 58,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 59
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 60,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 61,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 62,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 63,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 64,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 65
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 66,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 67,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 68,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 69,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 70,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 71,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 72,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 73,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 74,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 75,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 76,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 77,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 78,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 79,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 80,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 81,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 82,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 83
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 84,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 85
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 86,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 87,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 88
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 89,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 90,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 91,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 92,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 93,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 94,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 95,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 96,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 97,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 98,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 99,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 100,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 101
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 102,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 103,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "walk",
+      "day": 6,
+      "customer": 104
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 105,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 106,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 107,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 108,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 6,
+      "customer": 109,
+      "shop": 1,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "close",
+      "day": 6,
+      "results": [
+        {
+          "sold": 32,
+          "leftover": 2,
+          "revenue": 128,
+          "cost": 138,
+          "cash": 9762
+        },
+        {
+          "sold": 32,
+          "leftover": 2,
+          "revenue": 128,
+          "cost": 138,
+          "cash": 9866
+        },
+        {
+          "sold": 32,
+          "leftover": 2,
+          "revenue": 128,
+          "cost": 138,
+          "cash": 9784
+        }
+      ]
+    },
+    {
+      "type": "open",
+      "day": 7,
+      "decisions": [
+        {
+          "price": 4,
+          "cups": 34,
+          "thought": "Rivals sit at $4 and each sells ~32 cups, so I match that price and bake 34 to limit waste on the last day."
+        },
+        {
+          "price": 3,
+          "cups": 71,
+          "thought": "Undercut the $4 crowd and brew 71 cups to capture the rush without repeating day 4’s overstock."
+        },
+        {
+          "price": 4,
+          "cups": 33,
+          "thought": "Match market equilibrium at $4 and trim prep to 33 cups to maximize sales while avoiding waste on day 7."
+        }
+      ],
+      "visitors": 111
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 0,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 1,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 2,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 3,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 4,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 5,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 6,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 7,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 8,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 9,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 10,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 11,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 12,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 13,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 14,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 15,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 16,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 17,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 18,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 19,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 20,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 21,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 22,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 23,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 24,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 25,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 26,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 27,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 28,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 29,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 30,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 31,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 32,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 33,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 34,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 35,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 36,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 37,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 38,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 39,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 40,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 41,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 42,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 43,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 44,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 45,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 46,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 47,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 48,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 49,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 50,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 51,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 52,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 53,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 54,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 55,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 56,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 57,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 58,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 59,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 60,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 61,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 62,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 63,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 64,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 65,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 66,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 67,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 68,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 69,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 70,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 71,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 72,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 73,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 74,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 75,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 76,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 77,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 78,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 79,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 80,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 81,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 82,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 83,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 84,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 85,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 86,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 87,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 88,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 89,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 90,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 91,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 92,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 93,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 94,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 95,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 96,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 97,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 98,
+      "shop": 0,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 99,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 100,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 101,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 102,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 103,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 104,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 105,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 106,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 107,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 108,
+      "shop": 2,
+      "price": 4,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 109,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "sale",
+      "day": 7,
+      "customer": 110,
+      "shop": 1,
+      "price": 3,
+      "diverted": false
+    },
+    {
+      "type": "close",
+      "day": 7,
+      "results": [
+        {
+          "sold": 21,
+          "leftover": 13,
+          "revenue": 84,
+          "cost": 138,
+          "cash": 9708
+        },
+        {
+          "sold": 69,
+          "leftover": 2,
+          "revenue": 207,
+          "cost": 212,
+          "cash": 9861
+        },
+        {
+          "sold": 21,
+          "leftover": 12,
+          "revenue": 84,
+          "cost": 136,
+          "cash": 9732
+        }
+      ]
+    }
+  ],
+  "cash": [
+    9708,
+    9861,
+    9732
+  ]
+}

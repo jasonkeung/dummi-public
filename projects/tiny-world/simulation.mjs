@@ -1,7 +1,8 @@
 export const DAYS = 7
 export const START_CASH = 10000
 export const CUP_COST = 2
-export const DAILY_RENT = 230
+export const DAILY_RENT = 70
+export const MAX_THOUGHT_LENGTH = 120
 export const shops = [
   { id: 'moss', name: 'Moss & Mug', color: '#416d53' },
   { id: 'peach', name: 'Peach Press', color: '#bc5342' },
@@ -28,24 +29,34 @@ function customers(seed, day) {
   }))
 }
 
-export function validateDecision({ price, cups }) {
+export function validateDecision({ price, cups, thought }) {
   if (!Number.isInteger(price) || price < 3 || price > 10 ||
       !Number.isInteger(cups) || cups < 0 || cups > 150) {
     throw new Error('Use an integer price from 3–10 and prepare 0–150 cups')
   }
+  if (thought !== undefined && typeof thought !== 'string') {
+    throw new Error('Thought must be a string when provided')
+  }
+}
+
+function normalizeDecision({ price, cups, thought }) {
+  if (typeof thought !== 'string') return { price, cups }
+  const cleaned = thought.replace(/\s+/g, ' ').trim().slice(0, MAX_THOUGHT_LENGTH)
+  return cleaned ? { price, cups, thought: cleaned } : { price, cups }
 }
 
 export function runDay(world, decisions) {
   const day = world.events.filter(event => event.type === 'close').length + 1
   if (day > DAYS || decisions.length !== shops.length) throw new Error('Invalid day or decision count')
   decisions.forEach(validateDecision)
+  const normalized = decisions.map(normalizeDecision)
   const { events, cash } = world
-  const inventory = decisions.map(decision => decision.cups)
+  const inventory = normalized.map(decision => decision.cups)
   const sales = shops.map(() => 0)
   const crowd = customers(world.seed, day)
-  events.push({ type: 'open', day, decisions, visitors: crowd.length })
+  events.push({ type: 'open', day, decisions: normalized, visitors: crowd.length })
   for (const [customer, { budget, bonuses }] of crowd.entries()) {
-    const ranked = decisions.map(({ price }, shop) => ({ shop, price, utility: bonuses[shop] - price }))
+    const ranked = normalized.map(({ price }, shop) => ({ shop, price, utility: bonuses[shop] - price }))
       .filter(({ price }) => price <= budget)
       .sort((a, b) => b.utility - a.utility)
     const choice = ranked.find(({ shop }) => inventory[shop] > 0)
@@ -58,7 +69,7 @@ export function runDay(world, decisions) {
     sales[shop]++
     events.push({ type: 'sale', day, customer, shop, price, diverted: shop !== ranked[0].shop })
   }
-  const results = decisions.map(({ price, cups }, shop) => {
+  const results = normalized.map(({ price, cups }, shop) => {
     const revenue = sales[shop] * price
     const cost = cups * CUP_COST + DAILY_RENT
     cash[shop] += revenue - cost
@@ -71,10 +82,29 @@ export function demo(seed) {
   const world = newWorld(seed)
   for (let day = 1; day <= DAYS; day++) {
     const previous = world.events.at(-1)?.results[1]
+    const peachCups = previous ? Math.min(70, Math.max(24, previous.sold + 4)) : 32
     runDay(world, [
-      { price: 4, cups: 90 },
-      { price: 6, cups: previous ? Math.max(12, previous.sold + 6) : 33 },
-      { price: 8, cups: 18 },
+      {
+        price: 3,
+        cups: 55,
+        thought: day === 1
+          ? 'Undercut everyone at $3—pack the line and own the street.'
+          : 'Sold out again! Keep $3 and stay the busiest shop.',
+      },
+      {
+        price: 6,
+        cups: peachCups,
+        thought: day <= 2
+          ? 'Let Moss sell out at $3, then catch the spillover at $6.'
+          : `Matching demand at ${peachCups} cups—$4 margin beats rent.`,
+      },
+      {
+        price: 7,
+        cups: 16,
+        thought: day <= 3
+          ? 'Hold $7 for premium margin—quality beats a price war.'
+          : 'Still slow at $7, but cutting price feels risky.',
+      },
     ])
   }
   return world

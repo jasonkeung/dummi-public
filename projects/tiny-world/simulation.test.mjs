@@ -5,6 +5,7 @@ import {
   CUP_COST,
   DAILY_RENT,
   DAYS,
+  MAX_THOUGHT_LENGTH,
   START_CASH,
   demo,
   newWorld,
@@ -212,4 +213,39 @@ test('unaffordable shops mean every customer walks', () => {
   assert.equal(sales(world).length, 0)
   assert.equal(walks(world).length, open.visitors)
   assert.equal(closes(world)[0].results.reduce((total, result) => total + result.sold, 0), 0)
+})
+
+test('validateDecision and runDay validate and normalize optional thoughts', () => {
+  assert.throws(() => validateDecision({ price: 5, cups: 20, thought: 123 }), /Thought must be a string/)
+  assert.throws(() => validateDecision({ price: 5, cups: 20, thought: null }), /Thought must be a string/)
+
+  const world = newWorld(42)
+  const longThought = '  keep   prices   steady  ' + 'x'.repeat(MAX_THOUGHT_LENGTH + 20)
+  runDay(world, [
+    { price: 5, cups: 30, thought: longThought },
+    { price: 6, cups: 30, thought: '   ' },
+    { price: 7, cups: 20 },
+  ])
+
+  const open = opens(world)[0]
+  assert.equal(open.decisions[0].thought.length, MAX_THOUGHT_LENGTH)
+  assert.ok(open.decisions[0].thought.startsWith('keep prices steady '))
+  assert.equal('thought' in open.decisions[1], false)
+  assert.equal('thought' in open.decisions[2], false)
+})
+
+test('tuned demo economics create a real profit vs volume-loss contrast', () => {
+  const world = demo(42)
+  const dayCloses = closes(world)
+  const totalSold = shops.map((_, shop) =>
+    dayCloses.reduce((sum, close) => sum + close.results[shop].sold, 0),
+  )
+
+  // Moss & Mug is the busiest shop by far, yet loses money on thin $1 margins.
+  assert.ok(totalSold[0] > totalSold[1] * 2)
+  assert.ok(world.cash[0] < START_CASH)
+
+  // Peach Press sells fewer cups at $6 and actually turns a profit above $10k.
+  assert.ok(world.cash[1] > START_CASH)
+  assert.ok(opens(world).every(open => open.decisions.every(d => typeof d.thought === 'string' && d.thought.length > 0)))
 })

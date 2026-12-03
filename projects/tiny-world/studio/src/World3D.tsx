@@ -945,16 +945,16 @@ const WalkerMesh: FC<{walker: WalkerFrameState}> = ({walker}) => {
             </mesh>
           ))}
 
-          {/* Eyes */}
+          {/* Eyes (tucked slightly into head for clean side profiles) */}
           {[-1, 1].map((side) => (
-            <group key={`eye-${side}`} position={[side * 0.058, 0.02, 0.145]}>
-              <mesh scale={eyeScale}>
+            <group key={`eye-${side}`} position={[side * 0.056, 0.02, 0.136]}>
+              <mesh scale={[eyeScale[0], eyeScale[1], eyeScale[2] * 0.78]}>
                 <sphereGeometry args={[0.021, 12, 10]} />
                 <meshStandardMaterial color="#241f1c" roughness={0.35} />
               </mesh>
               {mood !== 'happy' ? (
-                <mesh position={[-side * 0.006, 0.008, 0.014]}>
-                  <sphereGeometry args={[0.0065, 8, 6]} />
+                <mesh position={[-side * 0.006, 0.008, 0.011]}>
+                  <sphereGeometry args={[0.006, 8, 6]} />
                   <meshBasicMaterial color="#fffaf2" toneMapped={false} />
                 </mesh>
               ) : null}
@@ -965,7 +965,7 @@ const WalkerMesh: FC<{walker: WalkerFrameState}> = ({walker}) => {
           {[-1, 1].map((side) => (
             <mesh
               key={`brow-${side}`}
-              position={[side * 0.058, browY, 0.142]}
+              position={[side * 0.056, browY, 0.137]}
               rotation={[0, 0, browRotationZ(side)]}
             >
               <boxGeometry args={[0.056, 0.012, 0.012]} />

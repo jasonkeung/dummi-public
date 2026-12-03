@@ -1,6 +1,7 @@
 import React, {useMemo} from 'react';
 import {AbsoluteFill} from 'remotion';
 import {START_CASH} from '../../simulation.mjs';
+import {shortAgentLabel} from './director';
 import type {FrameState} from './types';
 
 /**
@@ -153,6 +154,17 @@ const smoothPath = (points: Array<[number, number]>, lo: number, hi: number) => 
   return path;
 };
 
+/**
+ * Chart end-labels name the shop for the hand-written demo, but show the short
+ * model name (`Claude`, `GPT`, `Gemini`) when LLM agents actually run the shops,
+ * so viewers can map each line to the AI that produced it.
+ */
+const chartLabelFor = (state: FrameState, shopIndex: number): string => {
+  const agent = state.shops[shopIndex]?.agent;
+  if (typeof agent === 'string' && agent.includes('/')) return shortAgentLabel(agent);
+  return SHOPS[shopIndex]?.name ?? '';
+};
+
 const CashChart: React.FC<{state: FrameState}> = ({state}) => {
   const focus = clamp(state.chartFocus, 0, 1);
   const layout = chartLayout(focus);
@@ -191,6 +203,7 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
     y0 + ((domainHi - value) / (domainHi - domainLo)) * (y1 - y0);
 
   const series = SHOPS.map((shop, shopIndex) => {
+    const label = chartLabelFor(state, shopIndex);
     const valuesForShop = seriesData[shopIndex] ?? [];
     const points = Array.from({length: pointCount}, (_, index) => {
       const cash = valuesForShop[index] ?? START_CASH;
@@ -198,7 +211,8 @@ const CashChart: React.FC<{state: FrameState}> = ({state}) => {
     });
     const last = points[points.length - 1] ?? [x1, yFor(START_CASH)];
     return {
-      ...shop,
+      name: label,
+      color: shop.color,
       points,
       value: valuesForShop[pointCount - 1] ?? START_CASH,
       dotY: last[1],
@@ -529,6 +543,87 @@ const PunchWord: React.FC<{state: FrameState; opacity: number}> = ({
   );
 };
 
+/* --------------------------------------------------------- thought bubble -- */
+
+const THOUGHT_ACCENT = ['#6ee7a8', '#ff8a75', '#8fb3ff'] as const;
+
+const ThoughtBubble: React.FC<{state: FrameState}> = ({state}) => {
+  const thought = state.activeThought;
+  if (!thought || thought.opacity <= 0.01) return null;
+
+  const accent = THOUGHT_ACCENT[thought.shopIndex] ?? AMBER;
+  const lift = lerp(14, 0, easeOutCubic(thought.opacity));
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        top: 214,
+        left: 40,
+        right: SAFE_RIGHT,
+        display: 'flex',
+        justifyContent: 'center',
+        opacity: thought.opacity,
+        transform: `translateY(${lift}px)`,
+      }}
+    >
+      <div
+        style={{
+          maxWidth: 820,
+          padding: '18px 26px',
+          borderRadius: 24,
+          background:
+            'linear-gradient(160deg, rgba(24,18,14,0.88) 0%, rgba(12,9,7,0.92) 100%)',
+          border: `2px solid ${accent}88`,
+          boxShadow:
+            '0 18px 46px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,250,240,0.12)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            fontSize: 20,
+            fontWeight: 900,
+            letterSpacing: 1.8,
+            textTransform: 'uppercase',
+            color: accent,
+          }}
+        >
+          <span
+            style={{
+              width: 11,
+              height: 11,
+              borderRadius: 99,
+              background: accent,
+              boxShadow: `0 0 12px ${accent}`,
+            }}
+          />
+          <span>{`${thought.name} · ${shortAgentLabel(thought.agent)}`}</span>
+        </div>
+        <div
+          style={{
+            color: CREAM,
+            fontSize: 30,
+            fontWeight: 700,
+            lineHeight: 1.28,
+            letterSpacing: -0.2,
+            textShadow: '0 2px 10px rgba(0,0,0,0.6)',
+          }}
+        >
+          {`“${thought.text}”`}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /* ------------------------------------------------------------------- HUD -- */
 
 export const OverlayHUD: React.FC<{state: FrameState}> = ({state}) => {
@@ -632,6 +727,9 @@ export const OverlayHUD: React.FC<{state: FrameState}> = ({state}) => {
           </div>
         </div>
       ) : null}
+
+      {/* Agent thought bubble at key decision beats. */}
+      <ThoughtBubble state={state} />
 
       {/* One word at a time, lower-middle safe zone (above the chart). */}
       {captionFadeOut > 0.001 ? (

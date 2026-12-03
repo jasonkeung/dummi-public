@@ -1,0 +1,447 @@
+import json
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+from uuid import UUID
+
+from backend.media.storage import Blob
+from worker.jobs.edit_render import render_edit
+from worker.jobs.handlers import generate_proxy
+from worker.jobs.transcribe import (
+    DeepgramTranscriber,
+    chunk_utterances_for_moments,
+    transcribe,
+)
+from worker.queue import Job
+
+ASSET_ID_1 = UUID(int=1)
+ASSET_ID_2 = UUID(int=2)
+EDIT_ID = UUID(int=3)
+OWNER = "test-owner"
+
+
+def make_job(job_type, asset_id=ASSET_ID_1, edit_id=None):
+    return Job(
+        "test-job",
+        OWNER,
+        asset_id,
+        job_type,
+        1,
+        3,
+        "test-worker",
+        "2026-01-01T00:00:00+00:00",
+        edit_id=edit_id,
+    )
+
+
+def make_video(path: Path, duration: float, with_audio: bool = True) -> None:
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=640x360:rate=30",
+    ]
+    if with_audio:
+        command += ["-f", "lavfi", "-i", "sine=frequency=440"]
+    command += ["-t", str(duration), "-c:v", "libx264", "-threads", "2"]
+    if with_audio:
+        command += ["-c:a", "aac"]
+    command.append(str(path))
+    subprocess.run(command, check=True)
+
+
+class FakeBlobStore:
+    def __init__(self):
+        self.objects = {}
+        self.uploads = []
+
+    def add(self, key, content, content_type="application/octet-stream"):
+        self.objects[key] = (content, content_type)
+
+    def head(self, key):
+        if key in self.objects:
+            content, content_type = self.objects[key]
+            return Blob(key, len(content), "test-etag", content_type)
+        return None
+
+    def get_range(self, key, start, end):
+        return self.objects[key][0][start : end + 1]
+
+    def put_if_absent(self, key, body, *, content_type):
+        if key in self.objects:
+            return False
+        self.objects[key] = (body.read(), content_type)
+        self.uploads.append(key)
+        return True
+
+    def presign_get(self, key, *, expires_in, filename=None):
+        return f"https://presigned.test/{key}"
+
+
+class FakeQueue:
+    def __init__(self):
+        self.assets = {}
+        self.derivatives = {}
+        self.edits = {}
+        self.utterances = {}
+        self.moments = {}
+        self.enqueued = []
+        self.edit_updates = []
+
+    def asset(self, job):
+        return self.assets.get(job.asset_id)
+
+    def asset_by_id(self, owner_id, asset_id):
+        return self.assets.get(asset_id)
+
+    def derivative(self, owner_id, asset_id, kind):
+        return self.derivatives.get((asset_id, kind))
+
+    def edit(self, job):
+        return self.edits.get(job.edit_id)
+
+    def update_edit(self, job, values):
+        self.edits[job.edit_id].update(values)
+        self.edit_updates.append((job.edit_id, values))
+
+    def update_asset(self, job, values):
+        self.assets[job.asset_id].update(values)
+
+    def upsert_derivatives(self, job, keys):
+        for kind, key in keys.items():
+            self.derivatives[(job.asset_id, kind)] = {
+                "owner_id": job.owner_id,
+                "asset_id": str(job.asset_id),
+                "kind": kind,
+                "storage_key": key,
+                "status": "ready",
+            }
+
+    def enqueue_asset_job(self, job, job_type, payload=None):
+        self.enqueued.append((job_type, payload))
+
+    def replace_utterances(self, job, utterances):
+        self.utterances[job.asset_id] = utterances
+
+    def replace_moments(self, job, source_kind, moments):
+        self.moments[(job.asset_id, source_kind)] = moments
+
+    def finish(self, job, error):
+        return True
+
+
+def register_asset(queue, store, asset_id, content, media_type, filename):
+    key = f"originals/{asset_id}/source"
+    store.add(key, content)
+    queue.assets[asset_id] = {
+        "id": str(asset_id),
+        "storage_key": key,
+        "size_bytes": len(content),
+        "etag": "test-etag",
+        "media_type": media_type,
+        "filename": filename,
+        "metadata": {},
+    }
+    return key
+
+
+class FakeTranscriber:
+    def __init__(self, utterances):
+        self.utterances = utterances
+        self.calls = []
+
+    def transcribe(self, audio_url):
+        self.calls.append(audio_url)
+        return self.utterances
+
+
+class FakeEmbedder:
+    def __init__(self):
+        self.calls = []
+
+    def embed(self, text):
+        self.calls.append(text)
+        return [0.1] * 1536
+
+
+DEEPGRAM_RESPONSE = {
+    "results": {
+        "channels": [{"detected_language": "en"}],
+        "utterances": [
+            {
+                "start": 0.5,
+                "end": 2.0,
+                "confidence": 0.95,
+                "speaker": 0,
+                "transcript": "Hello world",
+                "words": [
+                    {"word": "Hello", "start": 0.5, "end": 0.9},
+                    {"word": "world", "start": 1.0, "end": 1.8},
+                ],
+            },
+            {
+                "start": 2.2,
+                "end": 3.5,
+                "confidence": 0.9,
+                "speaker": 1,
+                "transcript": "How are you",
+                "words": [
+                    {"word": "How", "start": 2.2, "end": 2.5},
+                    {"word": "are", "start": 2.6, "end": 2.8},
+                    {"word": "you", "start": 2.9, "end": 3.4},
+                ],
+            },
+        ],
+    }
+}
+
+
+class GenerateProxyTest(TestCase):
+    def setUp(self):
+        self.scratch = Path(self.enterContext(TemporaryDirectory()))
+
+    def test_video_produces_thumbnail_proxy_and_audio(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "clip.mp4"
+            make_video(path, 2.0, with_audio=True)
+            content = path.read_bytes()
+
+        queue = FakeQueue()
+        store = FakeBlobStore()
+        register_asset(queue, store, ASSET_ID_1, content, "video", "clip.mp4")
+
+        generate_proxy(
+            queue, store, make_job("generate_proxy"), queue.assets[ASSET_ID_1],
+            self.scratch,
+        )
+
+        thumb = f"derivatives/{ASSET_ID_1}/thumb.jpg"
+        proxy = f"derivatives/{ASSET_ID_1}/proxy_720p.mp4"
+        audio = f"derivatives/{ASSET_ID_1}/audio.m4a"
+        for key in (thumb, proxy, audio):
+            self.assertIn(key, store.objects, key)
+        self.assertEqual(
+            set(queue.derivatives),
+            {(ASSET_ID_1, "thumbnail"), (ASSET_ID_1, "proxy"), (ASSET_ID_1, "audio")},
+        )
+        self.assertEqual(queue.enqueued, [("transcribe", None)])
+
+        # The audio derivative is 16 kHz mono AAC.
+        audio_path = self.scratch / "audio.m4a"
+        audio_path.write_bytes(store.objects[audio][0])
+        streams = json.loads(
+            subprocess.check_output(
+                ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(audio_path)]
+            )
+        )["streams"]
+        self.assertEqual(len(streams), 1)
+        self.assertEqual(streams[0]["codec_name"], "aac")
+        self.assertEqual(streams[0]["sample_rate"], "16000")
+        self.assertEqual(streams[0]["channels"], 1)
+
+    def test_silent_video_skips_audio_cleanly(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "silent.mp4"
+            make_video(path, 2.0, with_audio=False)
+            content = path.read_bytes()
+
+        queue = FakeQueue()
+        store = FakeBlobStore()
+        register_asset(queue, store, ASSET_ID_1, content, "video", "silent.mp4")
+
+        generate_proxy(
+            queue, store, make_job("generate_proxy"), queue.assets[ASSET_ID_1],
+            self.scratch,
+        )
+
+        thumb = f"derivatives/{ASSET_ID_1}/thumb.jpg"
+        proxy = f"derivatives/{ASSET_ID_1}/proxy_720p.mp4"
+        audio = f"derivatives/{ASSET_ID_1}/audio.m4a"
+        self.assertIn(thumb, store.objects)
+        self.assertIn(proxy, store.objects)
+        self.assertNotIn(audio, store.objects)
+        self.assertEqual(
+            set(queue.derivatives),
+            {(ASSET_ID_1, "thumbnail"), (ASSET_ID_1, "proxy")},
+        )
+        self.assertEqual(queue.enqueued, [])
+
+
+class TranscribeTest(TestCase):
+    def setUp(self):
+        self.scratch = Path(self.enterContext(TemporaryDirectory()))
+
+    def test_parse_deepgram_response(self):
+        utterances = DeepgramTranscriber._parse(DEEPGRAM_RESPONSE)
+        self.assertEqual(len(utterances), 2)
+        first, second = utterances
+        self.assertEqual(first["start_ms"], 500)
+        self.assertEqual(first["end_ms"], 2000)
+        self.assertEqual(first["diarization_label"], "SPEAKER_00")
+        self.assertEqual(first["confidence"], 0.95)
+        self.assertFalse(first["is_background"])
+        self.assertEqual(first["language"], "en")
+        self.assertEqual(first["text"], "Hello world")
+        self.assertEqual(
+            first["words"],
+            [
+                {"w": "Hello", "start_ms": 500, "end_ms": 900},
+                {"w": "world", "start_ms": 1000, "end_ms": 1800},
+            ],
+        )
+        self.assertEqual(second["diarization_label"], "SPEAKER_01")
+
+    def test_chunk_utterances_splits_on_gap(self):
+        utterances = [
+            {"start_ms": 0, "end_ms": 1000, "diarization_label": "SPEAKER_00", "text": "a"},
+            {"start_ms": 1200, "end_ms": 2000, "diarization_label": "SPEAKER_00", "text": "b"},
+            {"start_ms": 9000, "end_ms": 10000, "diarization_label": "SPEAKER_01", "text": "c"},
+        ]
+        moments = chunk_utterances_for_moments(utterances)
+        self.assertEqual(len(moments), 2)
+        self.assertEqual(moments[0]["start_ms"], 0)
+        self.assertEqual(moments[0]["end_ms"], 2000)
+        self.assertEqual(moments[0]["metadata"]["utterance_count"], 2)
+        self.assertEqual(moments[1]["start_ms"], 9000)
+        self.assertEqual(moments[1]["metadata"]["speakers"], ["SPEAKER_01"])
+
+    def test_transcribe_with_embeddings(self):
+        queue = FakeQueue()
+        store = FakeBlobStore()
+        audio_key = f"derivatives/{ASSET_ID_1}/audio.m4a"
+        store.add(audio_key, b"fake-audio")
+
+        transcriber = FakeTranscriber(DeepgramTranscriber._parse(DEEPGRAM_RESPONSE))
+        embedder = FakeEmbedder()
+
+        transcribe(
+            queue,
+            store,
+            make_job("transcribe"),
+            queue.assets.get(ASSET_ID_1, {}),
+            self.scratch,
+            transcriber=transcriber,
+            embedder=embedder,
+        )
+
+        self.assertEqual(len(transcriber.calls), 1)
+        self.assertEqual(transcriber.calls[0], f"https://presigned.test/{audio_key}")
+        self.assertEqual(len(queue.utterances[ASSET_ID_1]), 2)
+        moments = queue.moments[(ASSET_ID_1, "transcript")]
+        self.assertEqual(len(moments), 1)
+        self.assertEqual(moments[0]["description"], "Hello world How are you")
+        self.assertEqual(moments[0]["metadata"]["utterance_count"], 2)
+        self.assertEqual(moments[0]["embedding"], [0.1] * 1536)
+        self.assertEqual(embedder.calls, ["Hello world How are you"])
+
+    def test_transcribe_without_embeddings(self):
+        queue = FakeQueue()
+        store = FakeBlobStore()
+        audio_key = f"derivatives/{ASSET_ID_1}/audio.m4a"
+        store.add(audio_key, b"fake-audio")
+
+        transcriber = FakeTranscriber(DeepgramTranscriber._parse(DEEPGRAM_RESPONSE))
+
+        with patch.dict("os.environ", {"MEDIA_EMBEDDING_API_KEY": ""}):
+            transcribe(
+                queue,
+                store,
+                make_job("transcribe"),
+                queue.assets.get(ASSET_ID_1, {}),
+                self.scratch,
+                transcriber=transcriber,
+            )
+
+        moments = queue.moments[(ASSET_ID_1, "transcript")]
+        self.assertEqual(len(moments), 1)
+        self.assertIsNone(moments[0]["embedding"])
+
+    def test_transcribe_returns_cleanly_without_audio(self):
+        queue = FakeQueue()
+        store = FakeBlobStore()
+        transcribe(
+            queue,
+            store,
+            make_job("transcribe"),
+            queue.assets.get(ASSET_ID_1, {}),
+            self.scratch,
+            transcriber=FakeTranscriber([]),
+        )
+        self.assertNotIn(ASSET_ID_1, queue.utterances)
+        self.assertNotIn((ASSET_ID_1, "transcript"), queue.moments)
+
+
+class RenderEditTest(TestCase):
+    def setUp(self):
+        self.scratch = Path(self.enterContext(TemporaryDirectory()))
+
+    def test_render_edit_stitches_two_clips(self):
+        with TemporaryDirectory() as directory:
+            path1 = Path(directory) / "one.mp4"
+            make_video(path1, 2.0, with_audio=True)
+            content1 = path1.read_bytes()
+            path2 = Path(directory) / "two.mp4"
+            make_video(path2, 2.0, with_audio=False)
+            content2 = path2.read_bytes()
+
+        queue = FakeQueue()
+        store = FakeBlobStore()
+        register_asset(queue, store, ASSET_ID_1, content1, "video", "one.mp4")
+        register_asset(queue, store, ASSET_ID_2, content2, "video", "two.mp4")
+
+        generate_proxy(
+            queue, store, make_job("generate_proxy", ASSET_ID_1),
+            queue.assets[ASSET_ID_1], self.scratch,
+        )
+        generate_proxy(
+            queue, store, make_job("generate_proxy", ASSET_ID_2),
+            queue.assets[ASSET_ID_2], self.scratch,
+        )
+
+        edit = {
+            "id": str(EDIT_ID),
+            "owner_id": OWNER,
+            "asset_id": str(ASSET_ID_1),
+            "instructions": {
+                "clips": [
+                    {"asset_id": str(ASSET_ID_1), "start_ms": 0, "end_ms": 1000},
+                    {"asset_id": str(ASSET_ID_2), "start_ms": 0, "end_ms": 1500},
+                ],
+                "quality": "proxy",
+            },
+        }
+        queue.edits[EDIT_ID] = edit
+
+        render_edit(
+            queue,
+            store,
+            make_job("render_edit", edit_id=EDIT_ID),
+            edit,
+            self.scratch,
+        )
+
+        self.assertEqual(queue.edits[EDIT_ID]["status"], "ready")
+        self.assertIsNone(queue.edits[EDIT_ID]["error"])
+        output_key = f"edits/{EDIT_ID}/render_720p.mp4"
+        self.assertEqual(queue.edits[EDIT_ID]["output_storage_key"], output_key)
+        self.assertIn(output_key, store.objects)
+
+        output = self.scratch / "render.mp4"
+        output.write_bytes(store.objects[output_key][0])
+        info = json.loads(
+            subprocess.check_output(
+                ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(output)]
+            )
+        )
+        streams = info["streams"]
+        self.assertEqual(len(streams), 2)
+        self.assertEqual(streams[0]["codec_name"], "h264")
+        self.assertEqual(streams[1]["codec_name"], "aac")
+        duration = float(info["format"]["duration"])
+        self.assertAlmostEqual(duration, 2.5, delta=0.5)
+        self.assertAlmostEqual(queue.edits[EDIT_ID]["duration_ms"], duration * 1000, delta=1000)

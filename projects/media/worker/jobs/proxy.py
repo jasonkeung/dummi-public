@@ -16,6 +16,13 @@ from .source import (
 
 JPEG = "image/jpeg"
 MP4 = "video/mp4"
+M4A = "audio/mp4"
+
+
+def has_audio_stream(info: dict) -> bool:
+    return any(
+        stream.get("codec_type") == "audio" for stream in info.get("streams", [])
+    )
 
 
 def square_pixel_scale(max_width: int, max_height: int) -> str:
@@ -119,3 +126,33 @@ def video_derivatives(source: Path, paths: dict[str, Path]) -> None:
             or proxy_duration + max(0.25, orig_duration * 0.001) < orig_duration
         ):
             raise MediaError("proxy exceeds output limit or is incomplete")
+    if destination := paths.get("audio"):
+        if has_audio_stream(info):
+            run_media(
+                [
+                    "ffmpeg",
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-max_alloc",
+                    "134217728",
+                    "-threads",
+                    "2",
+                    *input_args(source),
+                    "-vn",
+                    "-map",
+                    "0:a:0",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    "16000",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "32k",
+                    "-movflags",
+                    "+faststart",
+                    str(destination),
+                ],
+                600,
+            )

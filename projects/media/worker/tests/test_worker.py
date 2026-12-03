@@ -22,6 +22,7 @@ ASSET_ID = UUID(int=1)
 ORIGINAL = "camera/DCIM/object"
 THUMB = f"derivatives/{ASSET_ID}/thumb.jpg"
 PROXY = f"derivatives/{ASSET_ID}/proxy_720p.mp4"
+AUDIO = f"derivatives/{ASSET_ID}/audio.m4a"
 
 
 def make_job(job_type, attempt=1):
@@ -76,6 +77,7 @@ class FakeQueue:
         }
         self.derivatives = {}
         self.completions = []
+        self.enqueued = []
 
     def asset(self, _job):
         return self.original
@@ -85,6 +87,9 @@ class FakeQueue:
 
     def upsert_derivatives(self, _job, keys):
         self.derivatives.update(keys)
+
+    def enqueue_asset_job(self, _job, job_type, payload=None):
+        self.enqueued.append((job_type, payload))
 
     def finish(self, job, error):
         self.completions.append((job, error))
@@ -168,8 +173,11 @@ class MediaJobsTest(TestCase):
         reads = store.reads
         self.assertIsNone(self.exercise(queue, store, "generate_proxy", 3))
         self.assertEqual(store.reads, reads)
-        self.assertEqual(store.uploads, [THUMB, PROXY])
-        self.assertEqual(queue.derivatives, {"thumbnail": THUMB, "proxy": PROXY})
+        self.assertEqual(store.uploads, [THUMB, PROXY, AUDIO])
+        self.assertEqual(
+            queue.derivatives,
+            {"thumbnail": THUMB, "proxy": PROXY, "audio": AUDIO},
+        )
 
         thumb, jpeg_type = store.objects[THUMB]
         with Image.open(BytesIO(thumb)) as photo:

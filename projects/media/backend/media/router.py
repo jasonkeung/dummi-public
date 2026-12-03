@@ -14,6 +14,7 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from .auth import (
@@ -26,8 +27,14 @@ from .auth import (
     require_scope,
     token_hash,
 )
+from .captions import format_srt, format_vtt, rebase_utterances_for_clips
 from .catalog import AssetRegistration, AssetStatus, MediaType, media_format
 from .config import configured_blob_store
+from .providers import (
+    EmbeddingProvider,
+    ProviderNotConfiguredError,
+    TranslationProvider,
+)
 from .storage import (
     DERIVATIVE_FILENAMES,
     Blob,
@@ -42,6 +49,9 @@ PUT_TTL = 3600
 MAX_UPLOAD_BYTES = 5 * 1024**3 - 5 * 1024**2
 NAME = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
+TITLE = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
 ]
 SHA256_PATTERN = r"^[0-9a-f]{64}$"
 TOKEN_FIELDS = ("id", "name", "scopes", "created_at")
@@ -69,6 +79,7 @@ router = APIRouter(route_class=PrivateRoute)
 IngestWriter = Annotated[Principal, Depends(require_scope("ingest:write"))]
 CatalogReader = Annotated[Principal, Depends(require_scope("catalog:read"))]
 UrlSigner = Annotated[Principal, Depends(require_scope("media:presign"))]
+EditWriter = Annotated[Principal, Depends(require_scope("edits:write"))]
 
 
 class Input(BaseModel):
@@ -95,6 +106,32 @@ class DeviceUpdate(Input):
 class TokenCreate(Input):
     name: NAME
     scopes: list[Scope] = Field(min_length=1, max_length=5)
+
+
+class Clip(Input):
+    asset_id: UUID
+    start_ms: int = Field(ge=0)
+    end_ms: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def ordered_window(self):
+        if self.end_ms <= self.start_ms:
+            raise ValueError("end_ms must be greater than start_ms")
+        return self
+
+
+class CaptionOptions(Input):
+    enabled: bool = True
+    language: str | None = None
+    burn_in: bool = False
+    exclude_background: bool = True
+
+
+class EditCreate(Input):
+    title: TITLE
+    clips: list[Clip] = Field(min_length=1, max_length=100)
+    captions: CaptionOptions = Field(default_factory=CaptionOptions)
+    quality: Literal["proxy", "original"] = "proxy"
 
 
 class Upload(Input):
@@ -462,4 +499,386 @@ def list_jobs(
         .limit(limit)
         .execute()
         .data
+    }
+
+
+def _embedding_provider(request: Request) -> EmbeddingProvider:
+    return (
+        getattr(request.app.state, "media_embedding_provider", None)
+        or EmbeddingProvider.from_env()
+    )
+
+
+def _translation_provider(request: Request) -> TranslationProvider:
+    return (
+        getattr(request.app.state, "media_translation_provider", None)
+        or TranslationProvider.from_env()
+    )
+
+
+def _utterances(db, principal: Principal, asset_id: UUID) -> list[dict]:
+    return (
+        _owned(db, "media_utterances", principal)
+        .eq("asset_id", str(asset_id))
+        .order("start_ms")
+        .execute()
+        .data
+    )
+
+
+def _speech(rows: list[dict], include_background: bool) -> list[dict]:
+    if include_background:
+        return rows
+    return [row for row in rows if not (row.get("is_background") or row.get("background"))]
+
+
+def _source_language(utterances: list[dict]) -> str:
+    for utterance in utterances:
+        language = utterance.get("language")
+        if language:
+            return language
+    return "en"
+
+
+def _cues_from_utterances(utterances: list[dict]) -> list[dict]:
+    cues = []
+    for utterance in utterances:
+        cue = {
+            "start_ms": utterance["start_ms"],
+            "end_ms": utterance["end_ms"],
+            "text": utterance["text"],
+        }
+        speaker = utterance.get("speaker") or utterance.get("diarization_label")
+        if speaker:
+            cue["speaker"] = speaker
+        cues.append(cue)
+    return cues
+
+
+def _caption_track(
+    db,
+    principal: Principal,
+    *,
+    asset_id: UUID | None,
+    edit_id: UUID | None,
+    language: str,
+    format: str,
+    include_background: bool,
+) -> dict | None:
+    query = (
+        _owned(db, "media_caption_tracks", principal)
+        .eq("language", language)
+        .eq("format", format)
+    )
+    if asset_id is not None:
+        query = query.eq("asset_id", str(asset_id))
+    if edit_id is not None:
+        query = query.eq("edit_id", str(edit_id))
+    for row in query.execute().data:
+        if bool(row.get("include_background")) is include_background:
+            return row
+    return None
+
+
+def _translated_cues(
+    request: Request, provider: TranslationProvider, cues: list[dict], language: str
+) -> list[dict]:
+    try:
+        return provider.translate_cues(cues, language)
+    except ProviderNotConfiguredError:
+        raise HTTPException(503, "Translation provider is not configured") from None
+
+
+def _attach_moment_proxy_urls(
+    request: Request, principal: Principal, db, results: list[dict]
+) -> list[dict]:
+    if not results:
+        return results
+    asset_ids = list({row["asset_id"] for row in results if row.get("asset_id")})
+    by_asset: dict[str, str] = {}
+    if asset_ids:
+        derivatives = (
+            _owned(db, "media_derivatives", principal, "asset_id,status,storage_key")
+            .in_("asset_id", asset_ids)
+            .eq("kind", "proxy")
+            .eq("status", "ready")
+            .execute()
+            .data
+        )
+        by_asset = {row["asset_id"]: row["storage_key"] for row in derivatives}
+    sign = principal.permits("media:presign")
+    store = None
+    for row in results:
+        asset_id = row.get("asset_id")
+        key = by_asset.get(asset_id) if asset_id else None
+        url = None
+        if sign and key:
+            if store is None:
+                store = _store(request)
+            url = store.presign_get(key, expires_in=GET_TTL)
+        row["proxy_url"] = url
+    return results
+
+
+@router.get("/search")
+def search_media(
+    request: Request,
+    principal: CatalogReader,
+    db: CatalogDB,
+    q: Annotated[str, Query(min_length=1, max_length=500)],
+    source_kind: Literal["transcript", "visual", "annotation"] | None = None,
+    asset_id: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+):
+    provider = _embedding_provider(request)
+    vector = provider.embed(q) if provider is not None else None
+    results = (
+        db.rpc(
+            "search_media_moments",
+            {
+                "p_owner_id": str(principal.owner_id),
+                "p_query_text": q,
+                "p_query_embedding": vector,
+                "p_source_kind": source_kind,
+                "p_asset_id": str(asset_id) if asset_id else None,
+                "p_limit": limit,
+            },
+        )
+        .execute()
+        .data
+    )
+    return {
+        "query": q,
+        "mode": "hybrid" if vector is not None else "keyword",
+        "results": _attach_moment_proxy_urls(request, principal, db, results),
+    }
+
+
+@router.get("/assets/{asset_id}/transcript")
+def get_asset_transcript(
+    asset_id: UUID,
+    principal: CatalogReader,
+    db: CatalogDB,
+    include_background: bool = False,
+):
+    _asset(db, principal, asset_id)
+    utterances = _speech(_utterances(db, principal, asset_id), include_background)
+    return {"asset_id": str(asset_id), "utterances": utterances}
+
+
+@router.get("/assets/{asset_id}/captions")
+def get_asset_captions(
+    request: Request,
+    asset_id: UUID,
+    principal: CatalogReader,
+    db: CatalogDB,
+    language: str | None = None,
+    format: Literal["vtt", "srt"] = "vtt",
+    include_background: bool = False,
+):
+    _asset(db, principal, asset_id)
+    utterances = _speech(_utterances(db, principal, asset_id), include_background)
+    source_language = _source_language(utterances)
+    resolved_language = language or source_language
+
+    cached = _caption_track(
+        db,
+        principal,
+        asset_id=asset_id,
+        edit_id=None,
+        language=resolved_language,
+        format=format,
+        include_background=include_background,
+    )
+    if cached is not None:
+        return {
+            "asset_id": str(asset_id),
+            "language": resolved_language,
+            "format": format,
+            "content": cached["content"],
+        }
+
+    cues = _cues_from_utterances(utterances)
+    if resolved_language != source_language:
+        cues = _translated_cues(request, _translation_provider(request), cues, resolved_language)
+    content = format_vtt(cues) if format == "vtt" else format_srt(cues)
+    db.table("media_caption_tracks").insert(
+        {
+            "owner_id": str(principal.owner_id),
+            "asset_id": str(asset_id),
+            "edit_id": None,
+            "language": resolved_language,
+            "format": format,
+            "include_background": include_background,
+            "content": content,
+        }
+    ).execute()
+    return {
+        "asset_id": str(asset_id),
+        "language": resolved_language,
+        "format": format,
+        "content": content,
+    }
+
+
+@router.post("/edits", status_code=201)
+def create_edit(data: EditCreate, principal: EditWriter, db: CatalogDB):
+    for clip in data.clips:
+        _asset(db, principal, clip.asset_id)
+    instructions = {
+        "clips": [
+            {
+                "asset_id": str(clip.asset_id),
+                "start_ms": clip.start_ms,
+                "end_ms": clip.end_ms,
+            }
+            for clip in data.clips
+        ],
+        "captions": data.captions.model_dump(),
+        "quality": data.quality,
+    }
+    edit = (
+        db.table("media_edits")
+        .insert(
+            {
+                "owner_id": str(principal.owner_id),
+                "title": data.title,
+                "status": "queued",
+                "instructions": instructions,
+            }
+        )
+        .execute()
+        .data[0]
+    )
+    db.table("media_jobs").insert(
+        {
+            "owner_id": str(principal.owner_id),
+            "edit_id": edit["id"],
+            "job_type": "render_edit",
+            "payload": {"quality": data.quality},
+        }
+    ).execute()
+    return edit
+
+
+@router.get("/edits")
+def list_edits(
+    principal: CatalogReader,
+    db: CatalogDB,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+):
+    rows = (
+        _owned(db, "media_edits", principal)
+        .order("created_at", desc=True)
+        .order("id", desc=True)
+        .range(offset, offset + limit)
+        .execute()
+        .data
+    )
+    return {
+        "edits": rows[:limit],
+        "next_offset": offset + limit if len(rows) > limit else None,
+    }
+
+
+@router.get("/edits/{edit_id}")
+def get_edit(
+    request: Request, edit_id: UUID, principal: CatalogReader, db: CatalogDB
+):
+    edit = _find(_owned(db, "media_edits", principal).eq("id", str(edit_id)))
+    if edit is None:
+        raise HTTPException(404, "Media edit not found")
+    output_url = None
+    if edit.get("status") == "ready" and principal.permits("media:presign"):
+        key = edit.get("output_storage_key")
+        if key:
+            output_url = _store(request).presign_get(key, expires_in=GET_TTL)
+    return {**edit, "output_url": output_url}
+
+
+@router.get("/edits/{edit_id}/url")
+def get_edit_url(
+    request: Request,
+    edit_id: UUID,
+    principal: UrlSigner,
+    db: CatalogDB,
+    download: Annotated[int, Query(ge=0, le=1)] = 0,
+):
+    edit = _find(_owned(db, "media_edits", principal).eq("id", str(edit_id)))
+    key = edit.get("output_storage_key") if edit else None
+    if edit is None or edit.get("status") != "ready" or not key:
+        raise HTTPException(404, "Media edit is not ready")
+    quality = ((edit.get("instructions") or {}).get("quality")) or "proxy"
+    filename = "render_720p.mp4" if quality == "proxy" else "render_original.mp4"
+    url = _store(request).presign_get(
+        key, expires_in=GET_TTL, filename=filename if download else None
+    )
+    return {"url": url, "expires_in": GET_TTL}
+
+
+@router.get("/edits/{edit_id}/captions")
+def get_edit_captions(
+    request: Request,
+    edit_id: UUID,
+    principal: CatalogReader,
+    db: CatalogDB,
+    language: str | None = None,
+    format: Literal["vtt", "srt"] = "vtt",
+    include_background: bool = False,
+):
+    edit = _find(_owned(db, "media_edits", principal).eq("id", str(edit_id)))
+    if edit is None:
+        raise HTTPException(404, "Media edit not found")
+
+    clips = (edit.get("instructions") or {}).get("clips", [])
+    utterances_by_asset: dict[str, list[dict]] = {}
+    all_utterances: list[dict] = []
+    for clip in clips:
+        asset_id = clip["asset_id"]
+        utterances = _utterances(db, principal, UUID(asset_id))
+        utterances_by_asset[asset_id] = utterances
+        all_utterances.extend(utterances)
+    source_language = _source_language(all_utterances)
+    resolved_language = language or source_language
+
+    cached = _caption_track(
+        db,
+        principal,
+        asset_id=None,
+        edit_id=edit_id,
+        language=resolved_language,
+        format=format,
+        include_background=include_background,
+    )
+    if cached is not None:
+        return {
+            "edit_id": str(edit_id),
+            "language": resolved_language,
+            "format": format,
+            "content": cached["content"],
+        }
+
+    cues = rebase_utterances_for_clips(
+        clips, utterances_by_asset, exclude_background=(not include_background)
+    )
+    if resolved_language != source_language:
+        cues = _translated_cues(request, _translation_provider(request), cues, resolved_language)
+    content = format_vtt(cues) if format == "vtt" else format_srt(cues)
+    db.table("media_caption_tracks").insert(
+        {
+            "owner_id": str(principal.owner_id),
+            "asset_id": None,
+            "edit_id": str(edit_id),
+            "language": resolved_language,
+            "format": format,
+            "include_background": include_background,
+            "content": content,
+        }
+    ).execute()
+    return {
+        "edit_id": str(edit_id),
+        "language": resolved_language,
+        "format": format,
+        "content": content,
     }

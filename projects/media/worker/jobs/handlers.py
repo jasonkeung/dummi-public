@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -5,9 +6,11 @@ from tempfile import TemporaryDirectory
 from backend.media.storage import BlobStore, derivative_key
 
 from ..queue import Job, MediaQueue
+from .edit_render import render_edit
 from .metadata import extract_metadata
-from .proxy import JPEG, MP4, photo_preview, video_derivatives
+from .proxy import JPEG, MP4, M4A, photo_preview, video_derivatives
 from .source import download
+from .transcribe import transcribe
 
 Handler = Callable[[MediaQueue, BlobStore, Job, dict, Path], None]
 
@@ -25,6 +28,7 @@ def generate_proxy(
     types = {"thumbnail": JPEG}
     if asset["media_type"] == "video":
         types["proxy"] = MP4
+        types["audio"] = M4A
     elif asset["media_type"] != "image":
         return
 
@@ -41,19 +45,29 @@ def generate_proxy(
         else:
             photo_preview(source, asset["filename"], paths["thumbnail"])
         for kind, path in paths.items():
+            if not path.exists():
+                continue
             with path.open("rb") as body:
                 store.put_if_absent(keys[kind], body, content_type=types[kind])
-    queue.upsert_derivatives(job, keys)
+    ready = {kind: key for kind, key in keys.items() if store.head(key) is not None}
+    queue.upsert_derivatives(job, ready)
+    if "audio" in ready and os.getenv("MEDIA_ENABLE_TRANSCRIBE", "1") != "0":
+        queue.enqueue_asset_job(job, "transcribe")
 
 
 HANDLERS: dict[str, Handler] = {
     "extract_metadata": metadata,
     "generate_proxy": generate_proxy,
+    "transcribe": transcribe,
+    "render_edit": render_edit,
 }
 
 
 def process(queue: MediaQueue, store: BlobStore, job: Job, scratch_root: Path) -> None:
-    asset = queue.asset(job)
-    if asset is not None:
+    if job.edit_id is not None:
+        record = queue.edit(job)
+    else:
+        record = queue.asset(job)
+    if record is not None:
         with TemporaryDirectory(dir=scratch_root) as workdir:
-            HANDLERS[job.job_type](queue, store, job, asset, Path(workdir))
+            HANDLERS[job.job_type](queue, store, job, record, Path(workdir))

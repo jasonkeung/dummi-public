@@ -40,11 +40,12 @@ type WalkerMood = WalkerFrameState['mood']
 const SHOP_COUNT = 3
 /** Walkers enter/exit this far off both sides of the street. */
 const STREET_EDGE = 13
-/** Lane band of the sidewalk. */
-const SIDEWALK_Z_MIN = 1.66
-const SIDEWALK_Z_STEP = 0.11
+// Opposing streams are 0.82 m apart, both inside the sidewalk and clear of the lamps.
+const EASTBOUND_Z = 1.20
+const WESTBOUND_Z = 2.02
+const WALK_SPEED = 1.24
 const COUNTER_Z = 0.75
-const SIDEWALK_WALK_Z = 2.05
+const HERO_APPROACH_Z = 2.05
 
 const HERO_ID = 9001
 
@@ -104,7 +105,7 @@ export function isLlmTrace(world: WorldTrace): boolean {
 const CROWD_BY_SHOT: Record<ShotId, number> = {
   hook_in_media_res: 30,
   medium_moss: 18,
-  closeup_customer: 0,
+  closeup_customer: 0, // Reserve the sidewalk and shop-front path for the hero's approach and reaction.
   wide_crowd: 30,
   medium_peach: 20,
   chart_payoff: 14,
@@ -624,23 +625,23 @@ function buildCrowd(
 ): WalkerFrameState[] {
   const count = CROWD_BY_SHOT[shot]
   const clock = day + clamp(dayProgress, 0, 1)
+  const slotsPerLane = Math.ceil(count / 2)
+  const firstLane = hash32(world.seed >>> 0) & 1
   const walkers: WalkerFrameState[] = []
 
   for (let index = 0; index < count; index++) {
     const base = hash32((world.seed >>> 0) ^ Math.imul(index + 1, 0x9e3779b1))
 
-    const direction = (base & 1) === 0 ? 1 : -1
-    const lane = SIDEWALK_Z_MIN + ((base >>> 3) % 6) * SIDEWALK_Z_STEP
-    // Near-uniform speeds keep the stratified spacing stable over a whole day.
-    const speed = 1.22 + ((base >>> 6) % 3) * 0.02
-    // Stratified per-walker phase slots (± a little jitter) so the crowd covers
-    // the street evenly instead of clumping at any given frame.
-    const jitter = ((base >>> 10) % 97) / 97
-    const offset = fract((index + 0.5) / count + (jitter - 0.5) * (0.6 / count))
+    const eastbound = (index & 1) === firstLane
+    // At peak density, 15 slots on a 26 m loop leave at least 1.3 m
+    // between adjacent walkers, including across the wrap. A shared speed
+    // keeps those gaps constant as the simulation advances.
+    const stagger = (((base >>> 10) % 97) / 97 - 0.5) * 0.25
+    const offset = (Math.floor(index / 2) + (eastbound ? 0.25 : 0.75) + stagger) / slotsPerLane
     const shirtColor = SHIRT_COLORS[(base >>> 22) % SHIRT_COLORS.length]
 
-    const phase = fract(clock * speed + offset)
-    const x = direction > 0
+    const phase = fract(clock * WALK_SPEED + offset)
+    const x = eastbound
       ? -STREET_EDGE + 2 * STREET_EDGE * phase
       : STREET_EDGE - 2 * STREET_EDGE * phase
 
@@ -672,8 +673,8 @@ function buildCrowd(
       id: index,
       x,
       y: 0,
-      z: lane,
-      facingY: direction > 0 ? Math.PI / 2 : -Math.PI / 2,
+      z: eastbound ? EASTBOUND_Z : WESTBOUND_Z,
+      facingY: eastbound ? Math.PI / 2 : -Math.PI / 2,
       kind,
       shopIndex,
       hasCup,
@@ -731,7 +732,7 @@ function heroAt(local: number, peachPrice: number): HeroPose {
     // Walk diagonally off the sidewalk up to the Moss & Mug counter.
     const u = easeInOutCubic(t / HERO_APPROACH_END)
     x = lerp(HERO_START_X, SHOP_X[0], u)
-    z = lerp(SIDEWALK_WALK_Z, COUNTER_Z, u)
+    z = lerp(HERO_APPROACH_Z, COUNTER_Z, u)
     facingY = Math.PI / 2
   } else if (t < HERO_SHOCK_END) {
     // SOLD OUT! — hop backwards, facing the camera.

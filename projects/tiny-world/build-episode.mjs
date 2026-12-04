@@ -5,8 +5,9 @@ import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, r
 import {createRequire, syncBuiltinESMExports} from 'node:module'
 import os from 'node:os'
 import {basename, dirname, join, resolve} from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import {isDeepStrictEqual, parseArgs} from 'node:util'
+import {auditCharacterSpacing, MIN_CHARACTER_SPACING} from './qa-audit.mjs'
 
 const script = fileURLToPath(import.meta.url)
 const project = dirname(script)
@@ -29,13 +30,14 @@ const coffeeWindows = coffeeCuts.slice(1).map((endFrame, index) => ({
 }))
 
 const help = `Usage:
-  node projects/tiny-world/build-episode.mjs <coffee|career> --mode <vo|stills|draft|final>
+  node projects/tiny-world/build-episode.mjs <coffee|career> --mode <vo|stills|draft|qa|final>
     [--seed 42] [--trace path/to/trace.json] [--concurrency N]
     [--gl angle|swangle|vulkan|metal] [--keep-tmp]
 
   vo      Generate narration, print the timed script, and stitch the MP3 checkpoint.
   stills  Render representative PNGs and a contact sheet.
   draft   Render a 540×960 review MP4 (CRF 26).
+  qa      Audit character spacing on every frame and render a labeled QA sheet.
   final   Render 1080×1920 at 30 fps (CRF 18), normalize, and verify the MP4.
 
 Coffee defaults to the checked-in LLM trace. Pass --seed for the scripted simulation.
@@ -70,15 +72,15 @@ export function parseOptions(args, cores = os.cpus().length, available = os.avai
   if (positionals.length !== 1 || !Object.hasOwn(episodes, episode)) {
     throw new Error('Choose an episode: coffee or career. See --help.')
   }
-  if (!['vo', 'stills', 'draft', 'final'].includes(values.mode)) {
-    throw new Error('Choose --mode vo, stills, draft, or final. See --help.')
+  if (!['vo', 'stills', 'draft', 'qa', 'final'].includes(values.mode)) {
+    throw new Error('Choose --mode vo, stills, draft, qa, or final. See --help.')
   }
   if (!['angle', 'swangle', 'vulkan', 'metal'].includes(values.gl)) {
     throw new Error('Choose --gl angle, swangle, vulkan, or metal.')
   }
   const cpus = Math.max(1, Math.min(cores, available))
   const defaultConcurrency = Math.min(cpus, Math.max(2, Math.floor(cpus * 0.75)))
-  const softwareStills = values.mode === 'stills' && values.gl === 'swangle'
+  const softwareStills = ['stills', 'qa'].includes(values.mode) && values.gl === 'swangle'
   return {
     episode,
     mode: values.mode,
@@ -263,9 +265,69 @@ export function representativeFrames(shots) {
   })
 }
 
-async function renderStills(options, temp, shots, {renderer, composition, ...context}) {
-  const frames = representativeFrames(shots)
-  console.log(`Stills at frames ${frames.join(', ')}`)
+async function prepareQa(episode, inputProps, shots, temp) {
+  const career = episode === 'career'
+  const bundlePath = join(temp, 'qa-director.mjs')
+  const {build} = requireStudio('esbuild')
+  await build({
+    entryPoints: [join(studio, career ? 'src/career/director.ts' : 'src/director.ts')],
+    bundle: true, platform: 'node', format: 'esm', outfile: bundlePath,
+  })
+  const {getCareerFrameState, getFrameState} = await import(pathToFileURL(bundlePath).href)
+  const {trace, manifest, shotWindows} = inputProps
+  const frameState = career
+    ? (frame) => {
+      const {shot, engineers} = getCareerFrameState(trace, frame, manifest)
+      return {shot, actors: engineers.map(({id, position: [x, , z]}) => ({id, x, z}))}
+    }
+    : (frame) => {
+      const {shot, walkers} = getFrameState(trace, frame, fps, shotWindows)
+      return {shot, actors: walkers}
+    }
+  const audit = auditCharacterSpacing(shots.at(-1).endFrame, frameState)
+  const count = audit.violations.length
+  const minimum = audit.minimumDistance === null ? 'no active character pairs'
+    : `${audit.minimumDistance.toFixed(3)} m`
+  console.log(`Character overlap audit ${count ? 'FAIL' : 'PASS'} (${episode}): ${audit.totalFrames} frames, `
+    + `minimum spacing ${minimum}, ${count} collisions (< ${MIN_CHARACTER_SPACING} m).`)
+  for (const violation of audit.violations) console.error(JSON.stringify(violation))
+  if (count) throw new Error('Character overlap audit failed.')
+
+  const frames = new Set([shots[0].startFrame])
+  for (const window of shots) {
+    const {startFrame, endFrame, words} = window
+    const at = (progress) => startFrame + Math.round((endFrame - startFrame - 1) * progress)
+    const beat = (word, fallback, delay) => {
+      const timing = words?.find((entry) => entry.word.toLowerCase() === word)
+      return timing ? Math.min(endFrame - 1, startFrame + timing.startFrame + delay) : at(fallback)
+    }
+    frames.add(at(0.5))
+    switch (frameState(startFrame).shot) {
+      case 'closeup_customer':
+        frames.add(beat('undercut', 0.41, 5))
+        break
+      case 'wide_crowd':
+        frames.add(at(0.8))
+        break
+      case 'gag_loyalty_tax':
+        frames.add(beat('bonus', 0.76, 8))
+        break
+      case 'gag_startup_wipeout':
+        frames.add(beat('cash', 0.28, 12))
+        break
+      case 'unicorn_jackpot':
+        frames.add(beat('hits', 0.69, 32))
+        break
+    }
+  }
+  return [...frames].sort((a, b) => a - b).map((frame) => ({frame, shot: frameState(frame).shot}))
+}
+
+async function renderStills(options, temp, samples, {renderer, composition, ...context}) {
+  const qa = options.mode === 'qa'
+  const frames = samples.map(({frame}) => frame)
+  const sheet = qa ? 'qa-sheet' : 'contact-sheet'
+  console.log(`${qa ? 'QA stills' : 'Stills'} at frames ${frames.join(', ')}`)
   const stillDir = join(temp, 'stills')
   await renderer.renderFrames({
     ...context, composition, frames, outputDir: stillDir, imageFormat: 'png',
@@ -273,17 +335,30 @@ async function renderStills(options, temp, shots, {renderer, composition, ...con
     concurrency: Math.min(options.concurrency, frames.length),
     onFrameUpdate: () => {},
   })
-  const stills = readdirSync(stillDir).filter((file) => file.endsWith('.png')).sort()
-  if (stills.length !== frames.length) throw new Error('Remotion did not produce all requested keyframes.')
-  for (const [index, name] of stills.entries()) {
-    cpSync(join(stillDir, name), join(temp, `tile-${index}.png`))
+  const stills = new Map(readdirSync(stillDir).flatMap((name) => {
+    const match = /^still-(\d+)\.png$/.exec(name)
+    return match ? [[Number(match[1]), join(stillDir, name)]] : []
+  }))
+  for (const [index, {frame, shot}] of samples.entries()) {
+    const still = stills.get(frame)
+    if (!still) throw new Error(`Remotion did not produce the requested keyframe ${frame}.`)
+    const tile = join(temp, `tile-${index}.png`)
+    if (qa) {
+      const label = `pad=iw:ih+30:0:0:color=0x1a120d,drawtext=text='${shot}  |  frame ${frame}'`
+        + ':expansion=none:fontsize=16:fontcolor=white:x=8:y=h-24'
+      ffmpeg(['-loglevel', 'error', '-filter_threads', '1', '-i', still, '-vf', label,
+        '-frames:v', '1', '-threads', '1', tile])
+    } else {
+      cpSync(still, tile)
+    }
   }
-  const grid = frames.length > 4 ? '3x2' : '2x2'
-  const output = join(temp, 'contact-sheet.png')
+  const columns = frames.length > 9 ? 4 : 3
+  const grid = qa ? `${columns}x${Math.ceil(frames.length / columns)}` : frames.length > 4 ? '3x2' : '2x2'
+  const output = join(temp, `${sheet}.png`)
   ffmpeg(['-loglevel', 'error', '-filter_threads', '1', '-i', join(temp, 'tile-%d.png'), '-vf',
     `tile=${grid}:padding=4:margin=4:color=0x1a120d`,
     '-frames:v', '1', '-threads', '1', output])
-  const destination = join(project, 'out', `${options.episode}-contact-sheet.png`)
+  const destination = join(project, 'out', `${options.episode}-${sheet}.png`)
   publish(output, destination)
   console.log(destination)
 }
@@ -333,6 +408,8 @@ async function renderEpisode(options, input, temp) {
   }
   const shots = manifest?.shots ?? coffeeWindows
   writeFileSync(join(temp, 'props.json'), JSON.stringify(inputProps, null, 2))
+  const stillSamples = mode === 'qa' ? await prepareQa(episode, inputProps, shots, temp)
+    : mode === 'stills' ? representativeFrames(shots).map((frame) => ({frame})) : undefined
 
   let assets = publicDir
   if (cached) {
@@ -400,8 +477,8 @@ async function renderEpisode(options, input, temp) {
     if (interrupted) throw new Error('Render canceled.')
     const context = {serveUrl, inputProps, puppeteerInstance: browser, cancelSignal, chromiumOptions}
     const composition = await renderer.selectComposition({...context, id})
-    if (mode === 'stills') {
-      await renderStills(options, temp, shots, {...context, renderer, composition})
+    if (stillSamples) {
+      await renderStills(options, temp, stillSamples, {...context, renderer, composition})
       return
     }
 

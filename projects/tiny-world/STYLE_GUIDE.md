@@ -25,6 +25,7 @@ Never hold one static wide shot for 20 seconds. Cut and zoom dynamically to matc
 
 ## 4. Character Personality, Costumes & Comedy
 - **Characters must look the part:** Never use identical capsules with swapped shirt colors. Give each archetype recognizable visual traits and props (e.g., lanyard + glasses for a corporate lifer, sunglasses + briefcase for a job-hopper, messy hair + hoodie for a startup gambler).
+- **No character clipping:** Characters must never walk through or overlap each other — assign separate Z-lanes by walking direction or enforce minimum pairwise spacing (~0.75 m+) in the director.
 - **Visual state evolution:** Characters should physically change with their fate in the simulation — aging/slumping over time, looking visibly ragged when wiped out, or gaining visual trophies (crown, cash burst) when hitting a jackpot.
 - **2–3 deadpan comedy beats per video:** Let visual props and expressions carry the jokes (e.g., a loyal worker getting a tiny `"5-YR MUG"` while a hopper strolls past with a bonus bag; a glowing equity sheet puffing into `$0` smoke).
 - When LLM agents are running a sim, surface their 1-sentence `thought` rationale as a short speech/thought bubble at key decision moments.
@@ -75,7 +76,7 @@ Distilled craft principles for making **Tiny World** shorts feel like crisp anim
   2. **Meet the characters (12–18 s):** Introduce each archetype one at a time with a clear visual prop/costume and a 1-line explanation of what they actually do.
   3. **Escalation + visual gags (20–25 s):** Show the years/rounds unfolding with 2–3 funny character moments and visible state changes (aging, hopping, going broke, hitting the jackpot). Never narrate what's already obvious on screen.
   4. **Human twist / payoff (10–15 s):** Reveal the final scoreboard on one ultra-clean mobile chart, then cut cleanly on the final punchline (or a 1-rule cliffhanger).
-- **Audio mix & QA:** Target `-14 LUFS`, keep SFX/music bed ~`-6 dB` under voice, and check renders for black/white/frozen frames before posting.
+- **Audio mix & QA:** Target `-14 LUFS`, keep SFX/music bed ~`-6 dB` under voice. Use `$0` `edge-tts` for drafts and upgrade to expressive TTS (e.g. OpenAI `gpt-4o-mini-tts` or ElevenLabs) for publishable finals. Before any final render, run a **Pre-Final QA check** (programmatic character-overlap scan + visual inspection of sampled frames across every shot for clipping, text collisions, or awkward framing).
 
 ## 7. Style Iteration Loop
 Use this loop to continuously sharpen the channel's look and retention:

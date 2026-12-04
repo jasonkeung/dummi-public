@@ -14,6 +14,10 @@ const blend = (a: Vec3, b: Vec3, t: number): Vec3 => [
 
 const normalize = (word: string) => word.toLowerCase().replace(/[^a-z0-9$ -]/g, '');
 
+const LOYAL_FOCAL_Z = 2.43;
+// The hopper crosses eastbound behind the loyal engineer during the mug gag.
+const EASTBOUND_PASS_Z = 1.59;
+
 export const careerMoney = (value: number, precision = 2) => value >= 1e6
   ? `$${Number((value / 1e6).toFixed(precision))}M`
   : value >= 1e3 ? `$${Math.round(value / 1e3)}K` : `$${Math.round(value)}`;
@@ -87,7 +91,7 @@ export function getCareerFrameState(trace: CareerTrace, frame: number, manifest:
   });
   const loyal = engineer('loyal', {
     id: trace.summary.heroLoyalId,
-    position: [loyaltyGag ? -4.43 : -4.08 + (wide ? Math.sin(frame / 42) * 0.32 : 0), 0.14, 2.43],
+    position: [loyaltyGag ? -4.43 : -4.08 + (wide ? Math.sin(frame / 42) * 0.32 : 0), 0.14, LOYAL_FOCAL_Z],
     facing: loyaltyGag ? 0.23 : 0.15,
     stride: wide ? frame * 0.19 + 1 : 0,
     visualState: aged || verdict ? 'aged' : 'fresh',
@@ -101,7 +105,7 @@ export function getCareerFrameState(trace: CareerTrace, frame: number, manifest:
     position: [
       hopperMeet ? lerp(-4.04, -0.06, hopperCrossing)
         : loyaltyGag ? lerp(-5.4, -1.93, stroll) : -0.45 + Math.sin(frame / 40) * 0.6,
-      0.14, loyaltyGag ? 2.69 : 2.65,
+      0.14, loyaltyGag ? EASTBOUND_PASS_Z : 2.65,
     ],
     facing: hopperMeet ? 0.2 + 0.54 * Math.sin(Math.PI * hopperCrossing)
       : loyaltyGag ? 0.39 + 0.28 * Math.sin(stroll * Math.PI) : -0.12,

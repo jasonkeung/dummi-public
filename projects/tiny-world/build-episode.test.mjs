@@ -5,11 +5,15 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
 import {makeVoicePreview, normalizeAudio, parseOptions, representativeFrames, verifyFinal} from './build-episode.mjs'
+import {auditCharacterSpacing, MIN_CHARACTER_SPACING} from './qa-audit.mjs'
 
 test('uses available cores and accepts explicit render overrides', () => {
   assert.equal(parseOptions(['coffee', '--mode', 'draft'], 64, 16).concurrency, 12)
   assert.equal(parseOptions(['coffee', '--mode', 'draft'], 1, 1).concurrency, 1)
   assert.equal(parseOptions(['coffee', '--mode', 'stills'], 64, 16).concurrency, 2)
+  const qa = parseOptions(['career', '--mode', 'qa'], 64, 16)
+  assert.equal(qa.mode, 'qa')
+  assert.equal(qa.concurrency, 2)
   const options = parseOptions(['career', '--mode', 'final', '--seed', '0',
     '--concurrency', '20', '--gl', 'vulkan', '--keep-tmp'], 8, 8)
   assert.equal(options.seed, 0)
@@ -36,6 +40,30 @@ test('samples across the shot order and includes the opening and payoff', () => 
   assert.deepEqual(representativeFrames(shots), [0, 76, 136, 196, 256, 325])
   assert.deepEqual(representativeFrames(shots.slice(0, 4)), [0, 46, 76, 115])
   assert.deepEqual(representativeFrames([{startFrame: 0, endFrame: 1}]), [0])
+})
+
+test('the overlap audit passes actors in separate lanes, including at the threshold', () => {
+  const actors = [
+    {id: 'east', x: 0, z: 0},
+    {id: 'west', x: 0, z: MIN_CHARACTER_SPACING},
+  ]
+  const report = auditCharacterSpacing(3, () => ({shot: 'street', actors}))
+  assert.deepEqual(report, {totalFrames: 3, minimumDistance: MIN_CHARACTER_SPACING, violations: []})
+})
+
+test('the overlap audit reports the exact colliding pair and shot at a cut', () => {
+  const report = auditCharacterSpacing(3, (frame) => ({
+    shot: frame === 2 ? 'payoff' : 'street',
+    actors: [
+      {id: 'solo', x: 4, z: 4},
+      {id: 'loyal', x: 0, z: 0},
+      {id: 'hopper', x: frame === 2 ? 0.3 : 1, z: 0.4},
+    ],
+  }))
+  assert.deepEqual(report, {
+    totalFrames: 3, minimumDistance: 0.5,
+    violations: [{frame: 2, shot: 'payoff', actorA: 'loyal', actorB: 'hopper', distance: 0.5}],
+  })
 })
 
 function duration(file) {

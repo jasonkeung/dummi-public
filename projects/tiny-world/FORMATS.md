@@ -1,6 +1,6 @@
 # Tiny World Studio — Multi-Format Style & Production Guides
 
-Our Remotion + Three.js/Canvas + procedural audio stack supports **three distinct short-form formats**. Every format shares the same `1080×1920 @ 30fps` vertical pipeline (`build-episode.mjs`), mobile safe zones, `−14 LUFS` audio mastering, and pre-final QA discipline — with tailored creative rules below.
+Our Remotion + Three.js/Canvas + procedural audio stack supports **four distinct short-form formats**. Every format shares the same `1080×1920 @ 30fps` vertical pipeline (`build-episode.mjs`), mobile safe zones, `−14 LUFS` audio mastering, and pre-final QA discipline — with tailored creative rules below.
 
 ---
 
@@ -42,3 +42,19 @@ Our Remotion + Three.js/Canvas + procedural audio stack supports **three distinc
     - Support dropping in user-provided **meme PNGs/stickers** (rendered on the ball face, inside the ring, or popping on collision) and **trending SFX/audio clips** (`.wav`/`.mp3` triggered on bounce, ring-break, or climax) via CLI props (`--ball-image`, `--hit-sfx`, `--break-sfx`).
     - Trending picks come from the creator; the engine guarantees crisp masking, circular avatar cropping, velocity rotation, and `-14 LUFS` mastering.
 - **Speed advantage:** Pure 2D Canvas / lightweight Three.js physics renders **5–10× faster** than full 3D post-FX scenes (~30–90 seconds for a 30–60 s full `1080×1920` MP4) at `$0` variable cost.
+
+---
+
+## Format 4: Tech News + Live Demo (X-to-TikTok Fast Turnaround)
+- **Premise:** Translate breaking X / AI / tech releases (new open-weight models, tools, benchmarks, launches) into plain-English, high-retention 25–35 s TikToks paired with a live playable demo or concrete proof-of-work (e.g., *"I made a free local AI build this game—and anyone with a 24GB MacBook or RTX 4090 can run it for $0/mo"*).
+- **Hook & framing:** Anchor every piece on a proven viral hook format from `docs/resources/tiktok-viral-hooks-dec-2026.md` — especially **`I [Did This] and [What Happened]`**, **`[Item] for Under $[Price]`**, **`Nobody Tells You [Hidden Fact]`**, or **`[Thing] Before and After [Change]`**. Lead with the visual demo and concrete stakes/cost, never raw benchmark jargon.
+- **Visual & card styling (Volume-inspired editorial cards over live demo):**
+  - **Live demo stage:** Run a deterministic HTML5 Canvas/Web demo (`window.__demo.renderAt(ms)`) continuously behind/below the upper cards, shifting it slightly downward while stat cards are on screen and recentering full-screen for the final payoff beat.
+  - **Editorial infographic cards:** Alternate high-contrast light-mint cards (`#e8fdf2` → `#d1fae5`, deep emerald ink, oversized hero numbers, 2-up rounded stat boxes, white pill chips — inspired by `@usevolume` carousels) with dark glassmorphic (`rgba(9, 16, 28, 0.88)`) and deep-emerald (`#064e3b`) cards for architecture mini-diagrams and `$0/mo` hardware specs.
+  - **Persistent micro-HUD:** Top safe-zone live pill (`● LIVE DEMO · <SUBJECT>`) + live counter pill (`SCORE` / metric) + thin bottom progress bar.
+  - **TikTok-native captions:** Bold, uppercase **2–3 word** white pops with a thick black outline (`-webkit-text-stroke` + `paint-order: stroke fill`, drop shadow) and emerald active-word highlight (`#34d399`), positioned in the lower third clear of TikTok's bottom overlay and right-hand icon rail.
+- **Voice, tone & pacing (Sped-up / pitched-up viral narrator style):**
+  - **Single-pass narration:** Generate the entire script in **one continuous TTS pass** (never stitched beat-by-beat) to eliminate robotic pause gaps.
+  - **Keep-Pitch-OFF speed lift:** To match the punchy, frantic TikTok AI narrator cadence (popularized by *"In this town" / "Huss Huss Huss"* edits), speed up a clean neural male voice (e.g., Edge `en-US-AndrewNeural`, ElevenLabs *Adam*, or Fish Audio) by **`1.25×–1.35×` with pitch unlocked** (`asetrate=48000*1.30,aresample=48000` in FFmpeg) and scale word timestamps by `1 / factor` so captions stay locked.
+  - **Tight runtime:** Target **25–35 s** (~100–120 words pre-speedup) over a subtle, low-volume ambient synth pulse bed.
+- **Slideshow variant:** For ultra-fast breaking news without a live demo, export the same Volume-inspired editorial card system as **5–10 static `9:16` PNG slides** (Hook → Plain-English Why → Key Stat/Diagram → Hardware & Cost → How to Try It).

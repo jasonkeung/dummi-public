@@ -1,5 +1,5 @@
 import type {CSSProperties} from 'react';
-import {Easing, interpolate} from 'remotion';
+import {Easing, interpolate, spring} from 'remotion';
 import type {CaptionTone} from '../types';
 
 const CREAM = '#fffaf0';
@@ -106,37 +106,68 @@ export function PunchWord({word, tone = 'default', color = toneColors[tone], pro
   );
 }
 
+// A damping ratio of ~0.67 peaks near 1.06 before settling.
+export const motionPop = (age: number) => spring({
+  frame: age, fps: 30, durationInFrames: 20,
+  config: {mass: 1, stiffness: 100, damping: 13.4},
+});
+
+export const motionScale = (reveal: number, from: number) =>
+  from + (1 - from) * Math.min(1, reveal) + Math.max(0, reveal - 1);
+
+export const motionExit = (framesLeft: number) => interpolate(framesLeft, [0, 9], [0, 1], {
+  extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
+  easing: Easing.out(Easing.quad),
+});
+
 export type ArchetypeStatRow = {label: string; value: string};
 
 export type ArchetypeStatCardProps = Entrance & {
   rows: readonly [ArchetypeStatRow, ArchetypeStatRow, ArchetypeStatRow?];
   accent?: string;
   layout?: 'rows' | 'columns';
+  age?: number;
+  framesLeft?: number;
+  activeIndex?: number | null;
 };
 
 export function ArchetypeStatCard({
   rows, accent = AMBER, layout = 'rows', progress = 1, opacity = 1, style,
+  age = 28 * progress, framesLeft = Infinity, activeIndex = null,
 }: ArchetypeStatCardProps) {
-  const reveal = enter(progress);
+  const reveal = motionPop(age);
+  const exit = motionExit(framesLeft);
   const columns = layout === 'columns';
   return (
     <div style={{
       ...glass, position: 'absolute', left: 40, right: 120, bottom: 440, width: 'fit-content',
       maxWidth: 'calc(100% - 160px)', padding: '14px 22px', borderRadius: 22,
-      borderLeft: `4px solid ${accent}`, display: 'grid',
-      gridTemplateColumns: columns ? 'none' : 'max-content minmax(0, 1fr)',
-      gridAutoFlow: columns ? 'column' : 'row', gap: '8px 24px',
-      alignItems: 'baseline', opacity: opacity * reveal,
-      transform: `translateY(${20 * (1 - reveal)}px)`, ...style,
+      borderLeft: `4px solid ${accent}`, display: 'grid', gridTemplateColumns: columns ? undefined : 'auto auto',
+      gridAutoFlow: columns ? 'column' : 'row', gap: '6px 12px',
+      alignItems: 'baseline', opacity: opacity * Math.min(1, reveal) * exit,
+      transform: `translateY(${20 * (1 - reveal) + 12 * (1 - exit)}px) scale(${motionScale(reveal, 0.78) * (0.92 + 0.08 * exit)})`,
+      ...style,
     }}>
-      {rows.map((row) => row && (
-        <div key={row.label} style={columns
-          ? {display: 'grid', lineHeight: 1.05, gap: 5, textAlign: 'center', whiteSpace: 'nowrap'}
-          : {display: 'contents'}}>
-          <span style={{color: accent, fontSize: columns ? 28 : 26, fontWeight: 800, textTransform: 'uppercase'}}>{row.label}</span>
-          <span style={{fontSize: 32, fontWeight: 900}}>{row.value}</span>
-        </div>
-      ))}
+      {rows.map((row, index) => {
+        if (!row) return null;
+        const item = motionPop(age - 4 * index);
+        const active = activeIndex === index;
+        return (
+          <div key={row.label} style={{
+            display: 'grid', gridColumn: columns ? undefined : 'span 2', gridTemplateColumns: columns ? undefined : 'subgrid',
+            alignItems: 'baseline', lineHeight: 1.05, gap: columns ? 5 : undefined,
+            textAlign: columns ? 'center' : undefined, whiteSpace: 'nowrap', padding: '4px 9px',
+            borderRadius: 10, border: `1px solid ${active ? accent : 'transparent'}`,
+            boxShadow: active ? `0 0 16px ${accent}80` : undefined,
+            background: active ? `color-mix(in srgb, ${accent} 17%, transparent)` : undefined,
+            opacity: Math.min(1, item),
+            transform: `translateY(${10 * (1 - item)}px) scale(${motionScale(item, 0.82) * (active ? 1.07 : 1)})`,
+          }}>
+            <span style={{color: accent, fontSize: columns ? 28 : 26, fontWeight: 800, textTransform: 'uppercase'}}>{row.label}</span>
+            <span style={{fontSize: 32, fontWeight: 900}}>{row.value}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

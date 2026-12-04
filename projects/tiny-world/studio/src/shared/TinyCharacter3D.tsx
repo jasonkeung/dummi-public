@@ -17,9 +17,29 @@ export type TinyCharacter3DProps = ThreeElements['group'] & {
   time?: number;
   /** Walk intensity, from standing (0) to full stride (1). */
   stride?: number;
+  /** Stable actor identifier used to offset blink timing. */
+  actorId?: string;
+  /** Vertical deformation with reciprocal horizontal scaling. */
+  squashY?: number;
 };
 
 type Vec3 = [number, number, number];
+export function volumeScale(squashY: number): Vec3 {
+  const height = Math.max(0.001, squashY);
+  const width = 1 / Math.sqrt(height);
+  return [width, height, width];
+}
+
+export function eyeBlink(actorId: string, time: number) {
+  let seed = 0;
+  for (const char of actorId) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
+  const period = 54 + seed % 43;
+  const phase = ((Math.round(time * 30) + (seed >>> 8) % period) % period + period) % period;
+  return [0.55, 0.09, 0.09, 0.55][phase] ?? 1;
+}
+
+export const idleBreath = (time: number) => Math.sin(time * 2.76);
+
 type PartProps = {position?: Vec3; rotation?: Vec3; color: string};
 const INK = '#211923';
 const GOLD = '#ffc153';
@@ -61,9 +81,9 @@ function Ring({radius, thickness, color, ...transform}: PartProps & {radius: num
   );
 }
 
-function Crown() {
+function Crown({tilt}: {tilt: number}) {
   return (
-    <group position={[0, 0.31, 0]}>
+    <group position={[0, 0.31, 0]} rotation={[0, 0, tilt]}>
       <mesh position={[0, 0.055, 0]} castShadow>
         <cylinderGeometry args={[0.198, 0.16, 0.11, 8]} />
         <meshStandardMaterial color={GOLD} metalness={0.45} roughness={0.38} flatShading />
@@ -143,7 +163,7 @@ function HandProp({prop}: {prop: TinyCharacterProp}) {
 /** Low-poly rig facing +Z with its origin at foot level for ground placement. */
 export function TinyCharacter3D({
   shirtColor = '#449682', pantsColor = '#32354c', skinColor = '#ce946c', hairColor = '#4d302c',
-  accessories = [], mood = 'neutral', prop, time = 0, stride = 0, children, ...groupProps
+  accessories = [], mood = 'neutral', prop, time = 0, stride = 0, actorId = 'tiny', squashY = 1, children, ...groupProps
 }: TinyCharacter3DProps) {
   const has = (accessory: TinyCharacterAccessory) => accessories.includes(accessory);
   const sunglasses = has('sunglasses');
@@ -151,6 +171,9 @@ export function TinyCharacter3D({
   const intensity = Math.min(1, Math.max(0, stride));
   const cycle = time * Math.PI * 3.4;
   const swing = Math.sin(cycle) * intensity;
+  const headSwing = Math.sin(cycle - 2 / 30 * Math.PI * 3.4) * intensity;
+  const propSwing = Math.sin(cycle - 3 / 30 * Math.PI * 3.4) * intensity;
+  const blink = eyeBlink(actorId, time);
   const lift = Math.abs(Math.sin(cycle)) * intensity * 0.065;
   const eyebrow = {neutral: 0.04, happy: 0.22, shocked: 0.12, sad: -0.36}[mood];
   const hair = has('grayHair') ? '#bcb5bb' : hairColor;
@@ -158,7 +181,7 @@ export function TinyCharacter3D({
 
   return (
     <group {...groupProps}>
-      <group position={[0, lift, 0]}>
+      <group position={[0, lift, 0]} scale={volumeScale(squashY * (1 + 0.015 * idleBreath(time)))}>
         {[-1, 1].map((side) => (
           <group key={side} position={[side * 0.115, 0.52, 0]} rotation={[side * swing * 0.63, 0, 0]}>
             <Capsule position={[0, -0.15, 0]} radius={0.088} length={0.27} color={pantsColor} />
@@ -185,14 +208,14 @@ export function TinyCharacter3D({
                 <Capsule radius={0.071} length={0.21} position={[0, -0.128, 0]} color={shirtColor} />
                 <Round position={[0, -0.297, 0]} size={[0.066, 0.077, 0.062]} color={skinColor} />
                 {holding && (
-                  <group position={[0, -0.31, 0.12]} rotation={[0.9, 0, -0.17]}>
+                  <group position={[0, -0.31, 0.12]} rotation={[0.9 + propSwing * 0.12, 0, -0.17]}>
                     <HandProp prop={prop} />
                   </group>
                 )}
               </group>
             );
           })}
-          <group position={[0, 0.851, slumped ? 0.082 : 0.025]} rotation={[slumped ? 0.15 : 0, 0, 0]}>
+          <group position={[0, 0.851, slumped ? 0.082 : 0.025]} rotation={[(slumped ? 0.15 : 0) + headSwing * 0.045, 0, headSwing * 0.035]}>
             <Round size={[0.235, 0.27, 0.207]} color={skinColor} />
             <Round position={[0, 0.142, -0.06]} size={[0.233, 0.151, 0.166]} color={hair} />
             {has('messyHair') && [-1, 0, 1].map((side) => (
@@ -203,7 +226,7 @@ export function TinyCharacter3D({
               <group key={side}>
                 <Round position={[side * 0.217, -0.013, -0.005]} size={[0.043, 0.059, 0.043]} color={skinColor} />
                 <Round position={[side * 0.08, 0.035, 0.183]}
-                  size={[0.025, mood === 'shocked' ? 0.038 : 0.027, 0.024]} color={INK} />
+                  size={[0.025, (mood === 'shocked' ? 0.038 : 0.027) * blink, 0.024]} color={INK} />
                 <Block position={[side * 0.08, 0.089, 0.182]} rotation={[0, 0, side * eyebrow]}
                   size={[0.067, 0.019, 0.022]} color={hair} />
                 {(sunglasses || has('glasses')) && (
@@ -230,7 +253,7 @@ export function TinyCharacter3D({
                 ))}
               </>
             )}
-            {has('goldCrown') && <Crown />}
+            {has('goldCrown') && <Crown tilt={propSwing * 0.065 + idleBreath(time - 3 / 30) * 0.018} />}
           </group>
         </group>
       </group>

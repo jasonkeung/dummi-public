@@ -1,6 +1,8 @@
 import {useThree} from '@react-three/fiber';
 import {useLayoutEffect, useMemo} from 'react';
 import {CanvasTexture, Color, PerspectiveCamera, SRGBColorSpace} from 'three';
+import {eyeBlink, idleBreath, volumeScale} from '../shared/TinyCharacter3D';
+import {motionExit, motionPop, motionScale} from '../shared/TinyHUD';
 import type {CareerCameraSpec, CareerFrameState, EngineerFrameState, Vec3} from './types';
 
 function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
@@ -125,8 +127,9 @@ function Sign({at, width, texture, lit = false}: {
   );
 }
 
-function Tower({x, emerald = false}: {x: number; emerald?: boolean}) {
-  const glass = useMemo(() => windows(emerald, emerald ? 9 : 12), [emerald]);
+function Tower({x, frame, emerald = false}: {x: number; frame: number; emerald?: boolean}) {
+  const rows = emerald ? 9 : 12;
+  const glass = useMemo(() => windows(emerald, rows), [emerald, rows]);
   const sign = useMemo(() => plaque(emerald ? 'BIG TECH B' : 'BIG TECH A', emerald ? '#a1f1d0' : '#cbe7ff'), [emerald]);
   const height = emerald ? 6.25 : 8.15;
   const metal = emerald ? '#4a7b80' : '#5c7c9f';
@@ -143,7 +146,35 @@ function Tower({x, emerald = false}: {x: number; emerald?: boolean}) {
       <Block at={[0, 0.72, 1.274]} size={[0.055, 1.2, 0.025]} color="#a8cbda" />
       <Block at={[0, 1.47, 1.24]} size={[2.85, 0.16, 0.82]} color={metal} />
       <Sign at={[0, 2.42, 1.12]} width={2.91} texture={sign} />
+      {[[1, 4], [4, 1], [3, 5], [2, 7]].map(([col, row], index) => {
+        const phase = Math.max(0, Math.sin(frame / (51 + index * 8) + index * 2.1 + x));
+        return (
+          <mesh key={col} position={[(col * 85 + 43) / 512 * 3.17 - 1.585, height * (1 - (row + 0.55) / rows) + 0.44, 1.058]}>
+            <planeGeometry args={[0.39, height / rows * 0.55]} />
+            <meshBasicMaterial color="#ffe0a2" transparent opacity={0.19 * phase ** 4} depthWrite={false} />
+          </mesh>
+        );
+      })}
     </group>
+  );
+}
+
+function Clouds({frame, sunset}: {frame: number; sunset: boolean}) {
+  const color = sunset ? '#e5c4d2' : '#d0e8f4';
+  return (
+    <>
+      {[-14, -8, 1, 8, 16].map((x, index) => (
+        <group key={x} position={[x + frame * (0.0013 + index * 0.0004), 5 + index % 3 * 1.65, -12 - index % 2 * 4]}>
+          {[-1, 0, 1].map((lobe) => (
+            <mesh key={lobe} position={[lobe * 0.88, lobe === 0 ? 0.24 : 0, lobe * 0.15]}
+              scale={[1.18, lobe === 0 ? 0.54 : 0.32, 0.47]}>
+              <icosahedronGeometry args={[1, 1]} />
+              <meshBasicMaterial color={color} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </>
   );
 }
 
@@ -155,6 +186,9 @@ function Loft({state}: {state: CareerFrameState}) {
   const ipo = useMemo(() => ipoSign ? plaque(ipoSign, '#ffe287', '#52233d') : null, [ipoSign]);
   const intro = state.shot === 'meet_startup';
   const launching = loftSign === 'ipo';
+  const reactionScale = motionScale(motionPop(impactAge), 0.05) * motionExit(state.framesLeft);
+  const signPosition: Vec3 = intro ? [-0.48, 2.46, 1.50] : [launching ? -0.16 : 0, 2.29, 1.40];
+  const signWidth = intro ? 1.84 : launching ? 2.75 * reactionScale : 3.12;
   const flash = impactAge < 27 && Math.floor(impactAge / 5) % 2 === 0;
   const flight = Math.max(0, impactAge - 4);
   const height = launching ? flight * 0.016 + flight ** 2 * 0.00155 : 0;
@@ -169,10 +203,10 @@ function Loft({state}: {state: CareerFrameState}) {
       ))}
       <Block at={[1.29, 0.82, 1.41]} size={[0.49, 1.44, 0.13]} color="#c59057" />
       {loftSign === 'shutdown' ? (
-        <Sign at={[-0.20, 2.46, 1.51]} width={1.52} texture={shutdown} lit={flash} />
+        <Sign at={[-0.20, 2.46, 1.51]} width={1.52 * reactionScale} texture={shutdown} lit={flash} />
       ) : (
-        <Sign at={intro ? [-0.18, 2.46, 1.50] : [0, 2.29, 1.40]}
-          width={intro ? 2.52 : 3.12} texture={ipo ?? sign} lit={launching && (flash || impactAge >= 27)} />
+        <Sign at={signPosition} width={signWidth} texture={ipo ?? sign}
+          lit={launching && (flash || impactAge >= 27)} />
       )}
       <Block at={[0.57, 2.94, 0.13]} size={[0.94, 0.25, 0.82]} color="#594653" />
       {height < 14 && (
@@ -312,10 +346,10 @@ function Shades({dark}: {dark: boolean}) {
   );
 }
 
-function Crown() {
+function Crown({tilt}: {tilt: number}) {
   const gold = '#ffbf40';
   return (
-    <group position={[0, 0.315, -0.025]} rotation={[0.09, 0, -0.12]}>
+    <group position={[0, 0.315, -0.025]} rotation={[0.09, 0, -0.12 + tilt]}>
       <mesh>
         <cylinderGeometry args={[0.248, 0.222, 0.13, 12]} />
         <meshStandardMaterial color={gold} emissive="#a74d12" emissiveIntensity={0.48} metalness={0.42} roughness={0.25} />
@@ -340,7 +374,9 @@ function Crown() {
   );
 }
 
-function Face({engineer, skin, frame}: {engineer: EngineerFrameState; skin: string; frame: number}) {
+function Face({engineer, skin, frame, crownTilt}: {
+  engineer: EngineerFrameState; skin: string; frame: number; crownTilt: number;
+}) {
   const {archetype, visualState} = engineer;
   const aged = visualState === 'aged';
   const broke = visualState === 'broke';
@@ -348,7 +384,7 @@ function Face({engineer, skin, frame}: {engineer: EngineerFrameState; skin: stri
   const startup = archetype === 'startup';
   const darkGlasses = archetype === 'hopper' || unicorn;
   const hair = aged ? '#b8bcc4' : HAIR[archetype];
-  const blink = frame % 103 > 98 ? 0.23 : 1;
+  const blink = eyeBlink(engineer.id, frame / 30);
   return (
     <>
       <Orb at={[0, 0, 0]} size={[0.301, 0.318, 0.263]} color={skin} />
@@ -370,7 +406,7 @@ function Face({engineer, skin, frame}: {engineer: EngineerFrameState; skin: stri
         </mesh>
       )}
       <Orb at={[0.008, -0.067, 0.264]} size={[0.047, 0.048, 0.048]} color={skin} />
-      {!darkGlasses && SIDES.map((side) => {
+      {SIDES.map((side) => {
         const eyeHeight = (aged ? 0.027 : startup ? 0.064 : 0.052) * blink;
         const irisY = broke ? side * 0.020 + Math.sin(frame / 5) * 0.008 : -0.002;
         return (
@@ -398,7 +434,7 @@ function Face({engineer, skin, frame}: {engineer: EngineerFrameState; skin: stri
           <meshBasicMaterial color="#4d2839" />
         </mesh>
       )}
-      {unicorn && <Crown />}
+      {unicorn && <Crown tilt={crownTilt} />}
     </>
   );
 }
@@ -457,28 +493,52 @@ function HandProp({prop, label}: {prop: EngineerFrameState['prop']; label?: stri
   );
 }
 
-function MovingBox() {
+function MovingBox({age}: {age: number}) {
   const label = useMemo(() => plaque('DESK STUFF', '#3c291f', '#ddb182'), []);
+  if (age < -7) return null;
+  const fall = Math.min(1, (age + 7) / 7);
+  const settle = Math.max(0, 1 - age / 12);
+  const squash = age < 0 ? 1 + 0.1 * fall : 1 - 0.19 * Math.cos(age * 0.56) * settle ** 2;
+  const height = 0.73 * (1 - fall ** 2);
   return (
-    <group position={[0.52, 0.164, 0.055]} rotation={[0, -0.19, 0]}>
-      <Block at={[0, 0, 0]} size={[0.51, 0.32, 0.40]} color="#aa704b" />
-      <Block at={[0, 0.164, 0]} size={[0.53, 0.027, 0.42]} color="#c58d5d" />
-      <Block at={[0, 0.182, 0]} size={[0.084, 0.008, 0.42]} color="#edc58e" />
-      <Sign at={[0, -0.036, 0.203]} width={0.40} texture={label} />
-      <Block at={[0, 0.077, 0.202]} size={[0.15, 0.044, 0.009]} color="#58372a" />
+    <group position={[0.52, height, 0.055]} rotation={[0, -0.19, 0]}>
+      <group scale={volumeScale(squash)}>
+        <group position={[0, 0.16, 0]}>
+          <Block at={[0, 0, 0]} size={[0.51, 0.32, 0.40]} color="#aa704b" />
+          <Block at={[0, 0.164, 0]} size={[0.53, 0.027, 0.42]} color="#c58d5d" />
+          <Block at={[0, 0.182, 0]} size={[0.084, 0.008, 0.42]} color="#edc58e" />
+          <Sign at={[0, -0.036, 0.203]} width={0.40} texture={label} />
+          <Block at={[0, 0.077, 0.202]} size={[0.15, 0.044, 0.009]} color="#58372a" />
+        </group>
+      </group>
+      {age >= 0 && age < 19 && Array.from({length: 9}, (_, i) => {
+        const angle = i * Math.PI * 2 / 9;
+        const t = age / 19;
+        const radius = 0.19 + (0.31 + (i % 3) * 0.11) * (1 - (1 - t) ** 2);
+        const size = 0.045 + t * 0.12 + (i % 3) * 0.012;
+        return (
+          <mesh key={i} position={[Math.cos(angle) * radius, 0.04 + 0.15 * t, Math.sin(angle) * radius]}
+            scale={[size, size * 0.57, size]} rotation={[0, angle, t]}>
+            <icosahedronGeometry args={[1, 0]} />
+            <meshStandardMaterial color="#e5c9b3" transparent opacity={0.72 * (1 - t) ** 1.5} depthWrite={false} />
+          </mesh>
+        );
+      })}
     </group>
   );
 }
 
 function CashBurst({age}: {age: number}) {
+  const burst = 1 - (1 - Math.min(1, age / 19)) ** 3;
   return (
     <group position={[0, 1.24, 0]}>
       {Array.from({length: 9}, (_, i) => {
         const angle = age * 0.075 + i * Math.PI * 2 / 9;
-        const radius = 0.54 + 0.38 * Math.min(1, age / 22) + 0.17 * Math.sin(age / 16 + i);
+        const radius = 0.14 + 0.78 * burst + 0.17 * Math.sin(age / 16 + i);
         const y = 0.22 + 0.61 * Math.sin(age / 17 + i * 1.74);
         return (
-          <group key={i} position={[radius * Math.cos(angle), y, radius * Math.sin(angle) * 0.65]}
+          <group key={i} position={[radius * Math.cos(angle), y * burst, radius * Math.sin(angle) * 0.65]}
+            scale={0.3 + 0.7 * burst}
             rotation={[0.3 + Math.sin(angle) * 0.55, angle + 0.4, angle * 0.52]}>
             <Block at={[0, 0, 0]} size={[0.244, 0.13, 0.016]} color="#48ce76" />
             <Block at={[0, 0, 0.012]} size={[0.17, 0.084, 0.006]} color="#b4f397" />
@@ -488,7 +548,7 @@ function CashBurst({age}: {age: number}) {
       })}
       {Array.from({length: 7}, (_, i) => {
         const angle = i * 2.4 - age / 36;
-        const twinkle = 0.042 + 0.028 * Math.sin(i * 5 + age * 0.22);
+        const twinkle = (0.052 + 0.042 * Math.sin(i * 5 + age * 0.22)) * burst;
         return (
           <mesh key={i} position={[1.05 * Math.cos(angle), 0.36 + 0.85 * Math.sin(angle), 0.4 * Math.sin(i)]}
             scale={[twinkle, twinkle * 1.65, twinkle]} rotation={[0, 0, angle]}>
@@ -515,21 +575,33 @@ function Engineer({engineer, frame, impactAge, shadow}: {
   const walk = stride === 0 ? 0 : Math.sin(stride);
   const jump = Math.max(0, reaction);
   const slump = Math.max(0, -reaction);
-  const breath = Math.sin(frame * 0.092);
+  const breath = idleBreath(frame / 30);
+  const headBreath = idleBreath((frame - 2) / 30);
+  const propBreath = idleBreath((frame - 3) / 30);
+  const gesture = (delay: number) => {
+    const age = engineer.gestureAge - delay;
+    return age <= 0 || age >= 27 ? 0 : (1 - Math.max(0, 1 - age / 5) ** 2) * Math.min(1, (27 - age) / 15);
+  };
   const badgeColor = broke ? '#ff8b79' : hopper ? '#aefb9f' : '#cbe0ff';
-  const badge = useMemo(() => callout ? plaque(callout, badgeColor) : null, [callout, badgeColor]);
-  const badgeWidth = callout?.includes('BONUS') ? 1.48 : broke ? 0.95 : 1.04;
+  const badgeText = callout?.text;
+  const badge = useMemo(() => badgeText ? plaque(badgeText, badgeColor) : null, [badgeText, badgeColor]);
+  const badgeWidth = badgeText?.includes('BONUS') ? 1.48 : broke ? 0.95 : 1.04;
+  const badgeReveal = callout ? motionPop(callout.age) : 0;
+  const badgeExit = callout ? motionExit(callout.framesLeft) : 0;
+  const badgeScale = badgeWidth * motionScale(badgeReveal, 0.7) * (0.9 + 0.1 * badgeExit);
+  const badgeOffset = broke ? 0.29 : aged ? 0.25 : badgeText?.endsWith('K!') ? -0.37 : 0.09;
   return (
     <>
       <mesh position={[position[0] + 0.12, position[1] + 0.005, position[2] - 0.12]}
-        rotation={[-Math.PI / 2, 0, -0.35]} scale={[1.37, 0.87, 1]}>
+        rotation={[-Math.PI / 2, 0, -0.35]} scale={[1.37 + 0.46 * jump, 0.87 + 0.36 * jump, 1]}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} opacity={1 - jump * 0.45} />
       </mesh>
       <group position={position} rotation={[0, facing, 0]}>
-        {prop === 'worthless_box' && <MovingBox />}
+        {prop === 'worthless_box' && <MovingBox age={engineer.boxAge} />}
         {prop === 'cash_burst' && <CashBurst age={impactAge} />}
-        <group position={[0, Math.abs(walk) * 0.042 + jump * 0.43, 0]}>
+        <group position={[0, Math.abs(walk) * 0.042 + jump * 0.43, 0]}
+          scale={volumeScale(engineer.squashY * (1 + breath * 0.015))}>
           {SIDES.map((side) => (
             <group key={side} position={[side * 0.127, 0.456, 0]} rotation={[side * walk * 0.58, 0, 0]}>
               <Block at={[0, -0.16, 0]} size={[0.174, 0.34, 0.19]} color={hopper ? '#34464b' : '#334057'} />
@@ -588,7 +660,8 @@ function Engineer({engineer, frame, impactAge, shadow}: {
             {SIDES.map((side) => {
               const holding = side === 1 && (prop === 'mug' || prop === 'equity_paper' || prop === 'bonus_bag');
               const forward = holding && prop !== 'bonus_bag';
-              const shoulderX = forward ? -1.02 - breath * 0.08 : -side * walk * 0.47 - jump * 0.39;
+              const lift = holding ? gesture(0) * (hopper ? 1.52 : loyal ? 0.56 : 0.9) : 0;
+              const shoulderX = (forward ? -1.02 - breath * 0.08 : -side * walk * 0.47 - jump * 0.39) - lift;
               const shoulderZ = side * (winning ? 2.5 + Math.sin(impactAge / 8) * 0.18 : forward ? 0.06 : 0.30);
               return (
                 <group key={side} position={[side * 0.235, 0.39, 0]} rotation={[shoulderX, 0, shoulderZ]}>
@@ -598,25 +671,32 @@ function Engineer({engineer, frame, impactAge, shadow}: {
                   </mesh>
                   <Orb at={[0, -0.30, 0.002]} size={[0.076, 0.08, 0.073]} color={skin} />
                   {holding && (
-                    <group position={[0, -0.294, 0.044]} rotation={[-shoulderX - slump * 0.41, 0, -shoulderZ]}>
+                    <group position={[0, -0.294, 0.044]} rotation={[-shoulderX - slump * 0.41 + propBreath * 0.045 + (gesture(3) - gesture(0)) * 0.40, 0, -shoulderZ]}>
                       <HandProp prop={prop} label={engineer.propLabel} />
                     </group>
                   )}
                 </group>
               );
             })}
-            <group position={[0, 0.818 + breath * 0.012, 0.015]}
-              rotation={[slump * 0.13 - jump * 0.18, Math.sin(frame / 25) * 0.041,
-                broke ? Math.sin(frame / 10) * 0.132 + 0.15 : aged ? -0.12 : breath * 0.021]}>
-              <Face engineer={engineer} skin={skin} frame={frame} />
+            <group position={[0, 0.818 + headBreath * 0.012 + (engineer.delayedJump - jump) * 0.065, 0.015]}
+              rotation={[slump * 0.13 - engineer.delayedJump * 0.18 + (hopper ? gesture(2) * 0.21 : 0),
+                Math.sin((frame - 2) / 25) * 0.041,
+                broke ? Math.sin((frame - 2) / 10) * 0.132 + 0.15 : aged ? -0.12 : headBreath * 0.021]}>
+              <Face engineer={engineer} skin={skin} frame={frame}
+                crownTilt={propBreath * 0.036 + (engineer.delayedJump - jump) * 0.42} />
             </group>
           </group>
         </group>
       </group>
-      {badge && (
-        <sprite position={[position[0] + (broke ? 0.29 : callout?.endsWith('K!') ? 0.13 : 0), position[1] + (broke ? 1.73 : aged ? 2.00 : 1.86) + jump * 0.43 + breath * 0.036, position[2] + 0.30]}
-          scale={[badgeWidth, badgeWidth / 4, 1]}>
-          <spriteMaterial map={badge} alphaTest={0.45} toneMapped={false} />
+      {badge && badgeReveal > 0 && badgeExit > 0 && (
+        <sprite position={[
+          position[0] + badgeOffset,
+          position[1] + (broke ? 1.73 : aged ? 1.74 : 1.86) + jump * 0.43 + breath * 0.02
+            - 0.17 * (1 - badgeReveal) - 0.10 * (1 - badgeExit),
+          position[2] + 0.30,
+        ]} scale={[badgeScale, badgeScale / 4, 1]}>
+          <spriteMaterial map={badge} transparent depthWrite={false}
+            opacity={Math.min(1, badgeReveal) * badgeExit} toneMapped={false} />
         </sprite>
       )}
     </>
@@ -635,8 +715,9 @@ export const CareerWorld3D: React.FC<{state: CareerFrameState}> = ({state}) => {
         position={state.sunset ? [-6, 5, 3] : [-5, 10, 6]} />
       <directionalLight color={state.sunset ? '#9593ff' : '#8cbfff'} intensity={0.58} position={[4, 4, -5]} />
       <Boulevard sunset={state.sunset} />
-      <Tower x={-4.2} />
-      <Tower x={0} emerald />
+      <Clouds frame={state.frame} sunset={state.sunset} />
+      <Tower x={-4.2} frame={state.frame} />
+      <Tower x={0} frame={state.frame} emerald />
       <Loft state={state} />
       {state.engineers.map((engineer) => (
         <Engineer key={engineer.id} engineer={engineer} frame={state.frame} impactAge={state.impactAge} shadow={shadow} />

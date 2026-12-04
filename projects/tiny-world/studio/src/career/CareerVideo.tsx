@@ -27,7 +27,8 @@ export const CareerVideo: React.FC<CareerVideoProps> = ({seed, trace, manifest =
 
   return (
     <AbsoluteFill style={{background: '#162131'}}>
-      <ThreeCanvas width={width} height={height} camera={{near: 0.1, far: 80}}>
+      {/* Let the 3D canvas follow Remotion's half-resolution draft viewport. */}
+      <ThreeCanvas width={width} height={height} dpr={[0.5, 2]} camera={{near: 0.1, far: 80}}>
         <CareerWorld3D state={state} />
         {/* On ANGLE, the lens pass needs the depth resolve from multisampling. */}
         <PostFX camera={state.camera} multisampling={state.camera.dofStrength > 0 ? 2 : 0} />

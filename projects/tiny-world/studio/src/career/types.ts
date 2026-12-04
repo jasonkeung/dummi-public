@@ -21,6 +21,11 @@ export interface CareerCameraSpec {
   focusDistance: number;
 }
 
+export interface MotionWindow {
+  age: number;
+  framesLeft: number;
+}
+
 export interface EngineerFrameState {
   id: string;
   archetype: ArchetypeId;
@@ -29,10 +34,14 @@ export interface EngineerFrameState {
   facing: number;
   stride: number;
   reaction: number;
+  squashY: number;
+  delayedJump: number;
+  gestureAge: number;
+  boxAge: number;
   visualState: 'fresh' | 'aged' | 'rich' | 'broke' | 'unicorn';
   prop: 'none' | 'mug' | 'bonus_bag' | 'equity_paper' | 'worthless_box' | 'cash_burst';
   propLabel?: string;
-  callout?: string;
+  callout?: MotionWindow & {text: string};
 }
 
 export interface CareerFrameState {
@@ -42,14 +51,16 @@ export interface CareerFrameState {
   year: number;
   years: number;
   sunset: boolean;
-  intro?: {archetype: ArchetypeId; opacity: number};
+  intro?: MotionWindow & {archetype: ArchetypeId; activeIndex: number | null};
   hook: boolean;
+  hookPulseAge: number;
   caption?: {word: string; color: string; age: number};
   loftSign: 'normal' | 'shutdown' | 'ipo';
   ipoSign?: string;
   impactAge: number;
   frame: number;
-  chart: {opacity: number};
+  chart?: MotionWindow & {highlight: ArchetypeId | null; badgePulseAge: number};
+  framesLeft: number;
 }
 
 export interface CareerWord {

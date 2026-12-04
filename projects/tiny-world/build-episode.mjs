@@ -312,11 +312,14 @@ async function prepareQa(episode, inputProps, shots, temp) {
       case 'gag_loyalty_tax':
         frames.add(beat('bonus', 0.76, 8))
         break
+      case 'meet_hopper':
+        frames.add(beat('bonus', 0.70, 9))
+        break
       case 'gag_startup_wipeout':
-        frames.add(beat('cash', 0.28, 12))
+        frames.add(beat('box', 0.85, 5))
         break
       case 'unicorn_jackpot':
-        frames.add(beat('hits', 0.69, 32))
+        frames.add(beat('hits', 0.69, 12))
         break
     }
   }

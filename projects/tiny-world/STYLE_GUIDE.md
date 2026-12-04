@@ -62,7 +62,14 @@ Distilled craft principles for making **Tiny World** shorts feel like crisp anim
 
 ### Camera & Motion Craft
 - **No dead holds (≥ 4 frames):** Even during holds, add a subtle creeping push-in (`0.15–0.35%/frame`, bumping to `~0.6%/frame` on punch words).
-- **Smooth glides + snappy impacts:** Use `18–40 frame` ease-out glides for spatial transitions and save hard cuts for major location/act jumps. Use `4–5°` dutch tilts or `7-frame` decaying flip-kicks on sharp impact beats (e.g., `SOLD OUT!`, sudden betrayal, crash).
+- **One shot, one camera intent:** Pick **one** clean camera move per shot (dolly push-in, lateral follow, or wide pull-back) with heavy ease-out deceleration into rest — never push + pan + roll simultaneously. Reserve `4–5°` dutch tilts and `7-frame` decaying flip-kicks strictly for the 1–2 climax/shock beats so they land with real impact.
+- **Anticipation, squash & stretch, and overshoot:** Avoid robotic linear/sine motion:
+  - Give major 3D actions a **2–3 frame anticipation wind-up** (tiny crouch before jumping or celebrating).
+  - Apply **volume-preserving squash & stretch** (`scaleY = s`, `scaleX = scaleZ = 1/√s`) on hops, landings, and prop drops (e.g. a box landing with a thud-squash).
+  - Enter HUD cards/pills with `spring()` **overshoot (~106%)** over 18–22 frames and exit **2× faster** (8–10 frames, ease-in).
+- **Staggered micro-motion & follow-through:** Stagger UI rows, pills, and chart series by **3–5 frames** instead of popping in as one rigid block. On 3D characters, add **2–4 frames of follow-through lag** on secondary parts (head bob, crown, props), **periodic eye blinks (every 1.5–3 s)**, and subtle idle breathing so characters feel alive even when standing still.
+- **Three motion layers (Primary / Secondary / Ambient):** Pair the **Primary** hero action with **Secondary** micro-reactions (dust/smoke puffs on wipeouts, sparkles/bills on jackpots, shadow scaling with jumps) and quiet **Ambient** background life (drifting clouds, occasional tower window flickers) that never steals focus.
+- **Mid-shot visual pattern interrupts (every 2–3 s):** Inside any shot longer than ~3 seconds, trigger at least one word-synced visual micro-beat (e.g., highlighting each stat-card item as the narrator speaks it, or a character raising a prop / tilting glasses on cue) and snap expression swaps crisply in 1–2 frames.
 - **Foreground framing:** Place recognizable foreground props (lamp post edge, awning corner) in ~1/3 of shots for instant parallax depth — never closer than ~2 m to the lens where they turn into unreadable cut-off blobs.
 - **Lead the audio:** Land visual reactions **0–3 frames before** the spoken word so sync feels snappy.
 

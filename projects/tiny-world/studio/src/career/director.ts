@@ -1,4 +1,4 @@
-import {HOP_YEARS, LOYALTY_TAX_YEAR, SIGNING_BONUS, UNICORN_YEAR} from '../../../career-sim.mjs';
+import {LOYALTY_TAX_YEAR} from '../../../career-sim.mjs';
 import type {ArchetypeId, CareerTrace} from '../../../career-sim.mjs';
 import type {
   CareerAudioCue, CareerFrameState, CareerManifest, CareerShot, CareerShotId, EngineerFrameState, Vec3,
@@ -35,14 +35,14 @@ const CAMERAS: Record<CareerShotId, {position: Vec3; lookAt: Vec3; fov: number; 
 };
 
 const SFX = {
-  hook_paradox: [['chime', 'yacht', 0.19], ['soldout', 'dead', 0.13]],
+  hook_paradox: [['chime', 'yacht', 0.19], ['soldout', 'missed', 0.13]],
   meet_loyal: [['pop', 'loyal', 0.14]],
-  meet_hopper: [['pop', 'job-hopper', 0.15], ['tick', 'walks', 0.18], ['chime', 'forty-thousand-dollar', 0.24]],
-  meet_startup: [['pop', 'startup', 0.14], ['chime', 'stock', 0.16]],
+  meet_hopper: [['pop', 'job-hopper', 0.15], ['tick', 'walks', 0.18], ['chime', 'bonus', 0.24]],
+  meet_startup: [['pop', 'startup', 0.14], ['chime', 'grant', 0.16]],
   gag_loyalty_tax: [['tick', 'gray', 0.15], ['pop', 'mug', 0.16], ['chime', 'bonus', 0.22]],
-  gag_startup_wipeout: [['soldout', 'cash', 0.21], ['pop', 'worthless', 0.12]],
-  unicorn_jackpot: [['chime', 'public', 0.29], ['whoosh', 'public', 0.26], ['chime', 'jackpot', 0.21]],
-  final_verdict: [['whoosh', 'scoreboard', 0.18], ['chime', 'hopping', 0.19]],
+  gag_startup_wipeout: [['soldout', 'cash', 0.21], ['pop', 'box', 0.12]],
+  unicorn_jackpot: [['chime', 'hits', 0.29], ['whoosh', 'hits', 0.26], ['chime', 'million', 0.21]],
+  final_verdict: [['whoosh', 'scoreboard', 0.18], ['chime', 'dock', 0.19]],
 } as const;
 
 export function getCareerFrameState(trace: CareerTrace, frame: number, manifest: CareerManifest): CareerFrameState {
@@ -57,22 +57,24 @@ export function getCareerFrameState(trace: CareerTrace, frame: number, manifest:
   const wide = id === 'hook_paradox' || verdict;
   const loyaltyGag = id === 'gag_loyalty_tax';
   const unicorn = trace.summary.topUnicorn;
-  const impactAge = frame - (wipeout ? beat('cash') : jackpot ? beat('public') : shot.endFrame);
+  const impactAge = frame - (wipeout ? beat('cash') : jackpot ? beat('hits') : shot.endFrame);
   const broke = wipeout && impactAge >= 0;
   const ipo = jackpot && impactAge >= 0 && unicorn !== null;
   const aged = loyaltyGag && frame >= beat('gray');
-  const bonus = careerMoney(SIGNING_BONUS);
+  const {hops} = trace.summary;
+  const bonus = careerMoney((loyaltyGag ? hops.find(({year}) => year === LOYALTY_TAX_YEAR)! : hops[0]).bonus);
+  const bonusBeat = beat('bonus');
   const hopperMeet = id === 'meet_hopper';
   const hopperCrossing = smooth((frame - beat('walks')) / 74);
   const stroll = smooth((elapsed - 74) / 112);
   const yearByShot: Record<CareerShotId, number> = {
     hook_paradox: frame >= beat('eight') ? trace.years : 1,
     meet_loyal: 1,
-    meet_hopper: frame >= beat('two') ? HOP_YEARS[0] : 1,
+    meet_hopper: frame >= beat('walks') ? hops[0].year : 1,
     meet_startup: 1,
     gag_loyalty_tax: LOYALTY_TAX_YEAR,
     gag_startup_wipeout: LOYALTY_TAX_YEAR,
-    unicorn_jackpot: UNICORN_YEAR,
+    unicorn_jackpot: unicorn?.year ?? trace.years,
     final_verdict: trace.years,
   };
   const year = yearByShot[id];
@@ -91,7 +93,8 @@ export function getCareerFrameState(trace: CareerTrace, frame: number, manifest:
     visualState: aged || verdict ? 'aged' : 'fresh',
     reaction: aged ? -smooth((frame - beat('gray')) / 14) : verdict ? -1 : 0,
     prop: 'mug',
-    callout: loyaltyGag && frame >= beat('mug') ? '5-YR MUG...' : undefined,
+    propLabel: aged ? `${year}-YR MUG` : undefined,
+    callout: loyaltyGag && frame >= beat('mug') ? `${year}-YR MUG...` : undefined,
   });
   const hopper = engineer('hopper', {
     id: trace.summary.heroHopperId,
@@ -104,10 +107,11 @@ export function getCareerFrameState(trace: CareerTrace, frame: number, manifest:
       : loyaltyGag ? 0.39 + 0.28 * Math.sin(stroll * Math.PI) : -0.12,
     stride: frame * (hopperMeet || loyaltyGag ? 0.32 : 0.23),
     visualState: 'rich',
-    prop: 'bonus_bag',
-    reaction: hopperMeet ? Math.sin(Math.PI * smooth((frame - beat('forty-thousand-dollar')) / 22)) * 0.54 : 0,
-    callout: hopperMeet && frame >= beat('forty-thousand-dollar') ? `+${bonus} BONUS`
-      : loyaltyGag && elapsed >= 127 ? `+${bonus}!` : undefined,
+    prop: loyaltyGag || (hopperMeet && frame >= bonusBeat) ? 'bonus_bag' : 'none',
+    propLabel: `+${bonus}`,
+    reaction: hopperMeet ? Math.sin(Math.PI * smooth((frame - bonusBeat) / 22)) * 0.54 : 0,
+    callout: hopperMeet && frame >= bonusBeat ? `+${bonus} BONUS`
+      : loyaltyGag && frame >= bonusBeat ? `+${bonus}!` : undefined,
   });
   const startup = engineer('startup', {
     id: (jackpot ? trace.summary.heroUnicornId : trace.summary.heroBrokeStartupId) ?? 'startup',
@@ -153,18 +157,23 @@ export function getCareerFrameState(trace: CareerTrace, frame: number, manifest:
   let captionColor = '#fff5dd';
   if (/dead|last|brutal|worthless|cost/.test(wordKey)) captionColor = '#ff927d';
   else if (/job-hopper|^hop|bonus|rich|raise/.test(wordKey)) captionColor = hopper.color;
-  else if (/yacht|jackpot|million|lucky|public/.test(wordKey)) captionColor = '#ffdf86';
+  else if (/yacht|jackpot|million|lucky|public|^ipo$/.test(wordKey)) captionColor = '#ffdf86';
   else if (/loyal|lifer/.test(wordKey)) captionColor = loyal.color;
   else if (/startup|gambler|equity/.test(wordKey)) captionColor = startup.color;
+
+  const introArchetype = id === 'meet_loyal' ? 'loyal' : hopperMeet ? 'hopper'
+    : id === 'meet_startup' ? 'startup' : undefined;
 
   return {
     shot: id, frame, camera: {position, lookAt, fov: base.fov, roll, dofStrength: base.dof, focusDistance},
     engineers: wide ? [loyal, hopper, startup] : loyaltyGag ? [loyal, hopper]
       : hopperMeet ? [hopper] : id === 'meet_loyal' ? [loyal] : [startup],
     year, years: trace.years, sunset: wipeout || jackpot || verdict,
-    introLabel: id === 'meet_loyal' ? 'Loyal Lifer' : hopperMeet ? 'Job-Hopper'
-      : id === 'meet_startup' ? 'Startup Gambler' : undefined,
-    hook: id === 'hook_paradox' || verdict,
+    intro: introArchetype ? {
+      archetype: introArchetype,
+      opacity: smooth(elapsed / 16) * smooth((shot.endFrame - 1 - frame) / 15),
+    } : undefined,
+    hook: id === 'hook_paradox',
     caption: word ? {word: word.word, color: captionColor, age: elapsed - word.startFrame} : undefined,
     loftSign: ipo ? 'ipo' : broke ? 'shutdown' : 'normal',
     ipoSign: ipo ? `IPO +${careerMoney(unicorn.payout, 1)}!` : undefined,

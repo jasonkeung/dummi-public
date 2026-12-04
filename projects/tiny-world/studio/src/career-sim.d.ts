@@ -30,18 +30,42 @@ declare module '*career-sim.mjs' {
 
   export interface CareerEvent {
     year: number
-    type: 'hop' | 'raise' | 'fail' | 'exit' | 'unicorn'
+    type: 'hop' | 'raise' | 'promotion' | 'fail' | 'exit' | 'unicorn'
     amount?: number
     label: string
+  }
+
+  export interface YearlyCompensation {
+    year: number
+    base: number
+    rsu: number
+    bonus: number
+    forfeitedRsu: number
+    total: number
+    level?: number
+  }
+
+  export interface StartupEquity {
+    tier: ExitTierId
+    resolutionYear: number
+    grant: number
+    vestedFraction: number
+    effectiveStake: number
+    payout: number
+    exitValuation?: number
+    grossProceeds?: number
+    tax?: number
   }
 
   export interface Engineer {
     id: string
     archetype: ArchetypeId
-    /** 0-based position inside the archetype cohort (0–29). */
+    /** 0-based position inside the archetype cohort (0–99). */
     cohortIndex: number
     /** Net worth at the end of each year, index 0 = Year 0 (always 0). */
     yearlyWealth: number[]
+    yearlyCompensation: YearlyCompensation[]
+    equity?: StartupEquity
     events: CareerEvent[]
     finalWealth: number
   }
@@ -50,7 +74,7 @@ declare module '*career-sim.mjs' {
     median: number
     mean: number
     p90: number
-    /** Cumulative equity exits (strong exits + unicorns) through this year. */
+    /** Cumulative equity exits (modest, strong, and unicorn) through this year. */
     exits: number
     /** Cumulative equity failures (zeroed tickets) through this year. */
     failures: number
@@ -65,15 +89,31 @@ declare module '*career-sim.mjs' {
     year: number
     payout: number
     finalWealth: number
+    exitValuation: number
+  }
+
+  export interface CompStat {
+    label: string
+    value: string
   }
 
   export interface CareerSummary {
+    engineerCount: number
+    startupCount: number
+    startupVestingYears: number
+    startupGrant: number
+    startLevel: number
+    finalLoyalLevel: number
+    startBase: number
+    startRsu: number
+    hops: readonly { year: number; level: number; base: number; rsu: number; bonus: number }[]
+    compBreakdown: Record<ArchetypeId, readonly [CompStat, CompStat, CompStat]>
     medianByArch: Record<ArchetypeId, number>
     meanByArch: Record<ArchetypeId, number>
     medianWinner: ArchetypeId
     meanWinner: ArchetypeId
     unicornCount: number
-    /** Share of the 30 startup gamblers whose equity went to $0 (0–1). */
+    /** Share of the startup cohort whose equity went to $0 (0–1). */
     failureRateStartup: number
     topUnicorn: TopUnicorn | null
     heroHopperId: string
@@ -101,11 +141,13 @@ declare module '*career-sim.mjs' {
   export const STARTUP_START_TC: number
   export const BIG_TECH_SAVINGS_RATE: number
   export const STARTUP_SAVINGS_RATE: number
-  export const SIGNING_BONUS: number
   export const HOP_YEARS: readonly number[]
   export const LOYAL_RAISE_RANGE: readonly [number, number]
-  export const HOP_RAISE_RANGE: readonly [number, number]
-  export const BETWEEN_HOP_RAISE_RANGE: readonly [number, number]
+  export const HOPPER_RAISE: number
+  export const STARTUP_RAISE: number
+  export const RSU_FORFEITURE_FRACTION: number
+  export const STARTUP_EQUITY: { grant: number; dilution: number; vestingYears: number }
+  export const UNICORN_VALUATION_RANGE: readonly [number, number]
   export const LOYALTY_TAX_YEAR: number
   export const UNICORN_YEAR: number
   export const STARTUP_TIERS: readonly StartupTier[]

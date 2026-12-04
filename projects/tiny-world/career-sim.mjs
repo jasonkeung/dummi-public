@@ -1,80 +1,52 @@
 /**
- * Tiny World Episode 2 — "Career Equity" (60-second character-driven edition)
- *
- * Deterministic, zero-dependency career-wealth simulation:
- *   90 software engineers (30 per archetype) × 8 years.
- *
- * Three instantly recognizable human archetypes:
- *   loyal   — Loyal Lifer:    one Big Tech tower, steady 5–6% raises, never leaves
- *   hopper  — Job-Hopper:     a new Big Tech tower every 2 years, +17–22% + $40k
- *   startup — Startup Gambler: smaller paycheck, 22% savings, one 4-year equity bet
- *
- * Every number in the episode is a pure function of `seed`. There is no
- * `Math.random()` anywhere — a seeded Mulberry32 PRNG drives every draw, so the
- * voiceover, the charts and the tests all read the exact same trace.
- *
- * Wealth model (deliberately simple and explainable on screen):
- *   net worth = index-fund balance. Each year we compound the balance at 7%
- *   and add that year's saved cash (`savingsRate × total comp`). Equity exits
- *   are paid in cash in the resolution year and compound from then on.
+ * Career Equity runs three 100-engineer cohorts over eight years.
+ * Seeded Mulberry32 drives merit raises, startup outcomes, and exit timing.
+ * End-of-year savings and net exit proceeds compound at the index return.
  */
-
 export const YEARS = 8
-export const COHORT_SIZE = 30
+export const COHORT_SIZE = 100
 export const INDEX_RETURN = 0.07
 
-/** Starting total comp for both Big Tech paths. */
-export const BIG_TECH_START_TC = 210_000
-/** Starting cash comp for a single seed/Series-A bet. */
-export const STARTUP_START_TC = 150_000
-
+const BIG_TECH_START = { level: 3, base: 145_000, rsu: 50_000 }
+export const BIG_TECH_START_TC = BIG_TECH_START.base + BIG_TECH_START.rsu
+export const STARTUP_START_TC = 155_000
 export const BIG_TECH_SAVINGS_RATE = 0.32
 export const STARTUP_SAVINGS_RATE = 0.22
+export const STARTUP_RAISE = 0.04
 
-/** Cash bonus paid on every Big Tech hop. */
-export const SIGNING_BONUS = 40_000
-/** The Job-Hopper walks across the street in years 2, 4 and 6. */
-export const HOP_YEARS = [2, 4, 6]
-
-/** Loyal raises drift inside 5–6% a year — the "safe" cost-of-living bump. */
-export const LOYAL_RAISE_RANGE = [0.05, 0.06]
-/** Every hop is a 17–22% comp jump on top of the signing bonus. */
-export const HOP_RAISE_RANGE = [0.17, 0.22]
-/** Years 2/3, 4/5, 6/7 sit between hops; comp ticks up a little. */
-export const BETWEEN_HOP_RAISE_RANGE = [0.025, 0.035]
-
-/** The Loyal Lifer's five-year-mug beat, and the year the scene spotlights. */
+const PROMOTIONS = [
+  { year: 3, level: 4, base: 175_000, rsu: 115_000 },
+  { year: 6, level: 5, base: 210_000, rsu: 185_000 },
+]
+const HOPS = [
+  { year: 2, level: 4, base: 185_000, rsu: 145_000, bonus: 40_000 },
+  { year: 5, level: 5, base: 225_000, rsu: 240_000, bonus: 50_000 },
+]
+export const HOP_YEARS = HOPS.map(({ year }) => year)
+export const LOYAL_RAISE_RANGE = [0.03, 0.04]
+export const HOPPER_RAISE = 0.03
+export const RSU_FORFEITURE_FRACTION = 0.25
 export const LOYALTY_TAX_YEAR = 5
-/** A single unicorn IPO lands in year six — the story's fixed third act. */
 export const UNICORN_YEAR = 6
 
-/**
- * Exit tiers are stratified so every 30-person cohort samples the stated
- * power-law distribution: 63% dead equity, 23% modest exit, 10% strong exit,
- * 3% unicorn.
- *
- * 30 × (0.633, 0.233, 0.1, 0.033) = 19 / 7 / 3 / 1 tickets, so 19 of our 30
- * startup gamblers lose everything and exactly one hits the jackpot. That is
- * the story: two out of three startups run out of cash.
- */
+export const STARTUP_EQUITY = {
+  grant: 0.005,
+  dilution: 0.55,
+  vestingYears: 4,
+}
+export const UNICORN_VALUATION_RANGE = [1_800_000_000, 2_500_000_000]
+
+/** Fixed cohort quotas and after-tax, after-dilution payout ranges. */
 export const STARTUP_TIERS = [
-  { id: 'fail', quota: 19, min: 0, max: 0 },
-  { id: 'modest', quota: 7, min: 180_000, max: 420_000 },
-  { id: 'strong', quota: 3, min: 1_100_000, max: 2_200_000 },
-  { id: 'unicorn', quota: 1, min: 8_500_000, max: 11_500_000 },
+  { id: 'fail', quota: 65, min: 0, max: 0 },
+  { id: 'modest', quota: 25, min: 140_000, max: 360_000 },
+  { id: 'strong', quota: 9, min: 700_000, max: 1_500_000 },
+  { id: 'unicorn', quota: 1, min: 3_600_000, max: 4_800_000 },
 ]
 
-/**
- * Shutdown years for the 19 dead tickets. Equity vests over four years, so
- * nothing resolves before year 4; the bag guarantees at least one wipeout in
- * year 5 (the scene spotlights that engineer) and a couple of late deaths.
- */
-const FAIL_RESOLUTION_YEARS = [
-  4, 4, 4, 4, 4, 4, 4, 4,
-  5, 5, 5, 5, 5,
-  6, 6, 6, 6,
-  7, 7,
-]
+// Earlier failures are more common. Keep at least one five-year wipeout for the story.
+const FAIL_RESOLUTION_YEARS = [28, 19, 12, 6].flatMap((count, i) =>
+  Array(count).fill(STARTUP_EQUITY.vestingYears + i))
 
 export const ARCHETYPES = [
   {
@@ -89,7 +61,7 @@ export const ARCHETYPES = [
     label: 'Job-Hopper',
     short: 'Hopper',
     color: '#52e58c',
-    blurb: 'A new tower every two years',
+    blurb: 'Two strategic market-reset hops',
   },
   {
     id: 'startup',
@@ -171,7 +143,7 @@ function mean(values) {
   return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)
 }
 
-/** Nearest-rank p90 (index 26 of 30) — stable and easy to explain. */
+/** Nearest-rank p90. */
 function p90(values) {
   if (values.length === 0) return 0
   const sorted = [...values].sort((a, b) => a - b)
@@ -186,88 +158,49 @@ function lerpRange([min, max], unit) {
   return min + unit * (max - min)
 }
 
-const TOWER_NAMES = ['Tower A', 'Tower B', 'Tower C', 'Tower D']
-
 // ---------------------------------------------------------------------------
 // Archetype simulations
 // ---------------------------------------------------------------------------
 
-/** Loyal Lifer: same desk, same tower, same mug for eight years. */
-function simulateLoyal(random) {
-  const growth = lerpRange(LOYAL_RAISE_RANGE, random())
-  const yearlyWealth = [0]
-  const events = []
-  let comp = BIG_TECH_START_TC
-  let wealth = 0
-
-  for (let year = 1; year <= YEARS; year++) {
-    if (year > 1) comp *= 1 + growth
-    wealth = wealth * (1 + INDEX_RETURN) + comp * BIG_TECH_SAVINGS_RATE
-    yearlyWealth.push(round(wealth))
-    events.push({
-      year,
-      type: 'raise',
-      amount: round(comp),
-      label: year === 1
-        ? `Starts at ${TOWER_NAMES[0]} for ${formatCompact(comp)}`
-        : `Year ${year}: ${(growth * 100).toFixed(1)}% raise to ${formatCompact(comp)}`,
-    })
-  }
-
-  return { yearlyWealth, events, cashWealth: round(wealth) }
+function yearlyComp(year, base, rsu = 0, bonus = 0, forfeitedRsu = 0) {
+  return { year, base, rsu, bonus, forfeitedRsu, total: round(base + rsu + bonus - forfeitedRsu) }
 }
 
-/** Job-Hopper: a new tower every two years, and a bonus bag each time. */
-function simulateHopper(random) {
-  const jumps = HOP_YEARS.map(() => lerpRange(HOP_RAISE_RANGE, random()))
-  const between = HOP_YEARS.map(() => lerpRange(BETWEEN_HOP_RAISE_RANGE, random()))
-  let betweenIndex = 0
+/** Merit raises apply to base. Promotions and hops reset base and annual vest value. */
+function simulateBigTech(moves, growth, hopping = false) {
   const yearlyWealth = [0]
+  const yearlyCompensation = []
   const events = []
-  let comp = BIG_TECH_START_TC
+  let { level, base, rsu } = BIG_TECH_START
   let wealth = 0
 
   for (let year = 1; year <= YEARS; year++) {
-    let bonus = 0
-    const hopIndex = HOP_YEARS.indexOf(year)
-    if (hopIndex !== -1) {
-      comp *= 1 + jumps[hopIndex]
-      bonus = SIGNING_BONUS
+    const move = moves.find((entry) => entry.year === year)
+    const forfeitedRsu = move && hopping ? round(rsu * RSU_FORFEITURE_FRACTION) : 0
+    if (move) ({ level, base, rsu } = move)
+    else if (year > 1) base = round(base * (1 + growth))
+
+    const comp = { ...yearlyComp(year, base, rsu, move?.bonus, forfeitedRsu), level }
+    yearlyCompensation.push(comp)
+    wealth = wealth * (1 + INDEX_RETURN) + comp.total * BIG_TECH_SAVINGS_RATE
+    yearlyWealth.push(round(wealth))
+
+    if (move && hopping) {
       events.push({
-        year,
-        type: 'hop',
-        amount: round(comp),
-        label: `Hops to ${TOWER_NAMES[hopIndex + 1]} for ${formatCompact(comp)} + ${formatCompact(bonus)} signing`,
-      })
-    } else if (year > 1) {
-      const raise = between[Math.min(betweenIndex++, between.length - 1)]
-      comp *= 1 + raise
-      events.push({
-        year,
-        type: 'raise',
-        amount: round(comp),
-        label: `Year ${year}: ${(raise * 100).toFixed(1)}% raise to ${formatCompact(comp)}`,
+        year, type: 'hop', amount: comp.total,
+        label: `Year ${year}: hops to L${level}, ${formatCompact(comp.bonus)} signing less ${formatCompact(forfeitedRsu)} forfeited stock`,
       })
     } else {
       events.push({
-        year,
-        type: 'raise',
-        amount: round(comp),
-        label: `Starts at ${TOWER_NAMES[0]} for ${formatCompact(comp)}`,
+        year, type: move ? 'promotion' : 'raise', amount: comp.total,
+        label: `Year ${year}: L${level} at ${formatCompact(comp.total)} total comp`,
       })
     }
-
-    wealth = wealth * (1 + INDEX_RETURN) + (comp + bonus) * BIG_TECH_SAVINGS_RATE
-    yearlyWealth.push(round(wealth))
   }
 
-  return { yearlyWealth, events, cashWealth: round(wealth) }
+  return { yearlyWealth, yearlyCompensation, events }
 }
 
-/**
- * Build the 30 startup tickets: a shuffled tier bag (19 fail / 7 modest /
- * 3 strong / 1 unicorn) and a shuffled shutdown-year bag for the dead ones.
- */
 function startupTickets(seed) {
   const tierBag = []
   for (const tier of STARTUP_TIERS) {
@@ -283,59 +216,55 @@ function startupTickets(seed) {
   }))
 }
 
-function drawPayout(tier, random) {
-  if (tier.id === 'fail') return 0
-  const span = tier.max - tier.min
-  // Round to a clean $1k so every on-screen number is a whole salary-ish figure.
-  return Math.round((tier.min + random() * span) / 1000) * 1000
+/** Grant vests ratably over four years. Payout tiers already account for dilution and tax. */
+function startupEquity(tier, resolutionYear, random) {
+  const { grant, dilution, vestingYears } = STARTUP_EQUITY
+  const vestedFraction = Math.min(1, resolutionYear / vestingYears)
+  const effectiveStake = grant * vestedFraction * (1 - dilution)
+  const unit = random()
+  const payout = round(lerpRange([tier.min, tier.max], unit) / 1000) * 1000
+  const equity = { tier: tier.id, resolutionYear, grant, vestedFraction, effectiveStake, payout }
+  if (tier.id !== 'unicorn') return equity
+
+  // Pair the valuation and net-payout percentiles. The implied effective tax
+  // is a calibration of the requested net range, not a statutory tax rate.
+  const exitValuation = round(lerpRange(UNICORN_VALUATION_RANGE, unit))
+  const grossProceeds = round(exitValuation * effectiveStake)
+  return { ...equity, exitValuation, grossProceeds, tax: grossProceeds - payout }
 }
 
-/** Startup Gambler: smaller paycheck, one four-year vest, one lottery ticket. */
 function simulateStartup(random, ticket) {
   const yearlyWealth = [0]
+  const yearlyCompensation = []
   const events = []
   const { tier } = ticket
-  // A little cohort spread so the 30 startup lines are not one flat ribbon.
-  let base = STARTUP_START_TC * (1 + (random() - 0.5) * 0.06)
-  const growth = 0.035 + random() * 0.01
+  let base = STARTUP_START_TC
   let wealth = 0
-  const timing = random()
-  const resolutionYear = tier.id === 'fail'
-    ? ticket.shutdownYear
-    : tier.id === 'unicorn'
-      ? UNICORN_YEAR
-      // Seed / Series-A exits cluster at the four-year cliff with a thin tail.
-      : 4 + Math.floor(timing ** 4 * 4) // Years 4–7
-  const payout = drawPayout(tier, random)
+  const resolutionYear = ticket.shutdownYear ?? (tier.id === 'unicorn'
+    ? UNICORN_YEAR
+    : STARTUP_EQUITY.vestingYears + Math.floor(random() ** 4 * (YEARS - STARTUP_EQUITY.vestingYears)))
+  const equity = startupEquity(tier, resolutionYear, random)
 
+  // Salary continues on the same trajectory after an exit or reemployment.
   for (let year = 1; year <= YEARS; year++) {
-    if (year > 1) base *= 1 + growth
-    wealth = wealth * (1 + INDEX_RETURN) + base * STARTUP_SAVINGS_RATE
+    if (year > 1) base = round(base * (1 + STARTUP_RAISE))
+    const comp = yearlyComp(year, base)
+    yearlyCompensation.push(comp)
+    wealth = wealth * (1 + INDEX_RETURN) + comp.total * STARTUP_SAVINGS_RATE
 
     if (year === resolutionYear) {
-      if (tier.id === 'fail') {
-        events.push({
-          year,
-          type: 'fail',
-          label: `Year ${year}: out of cash — equity vests to ${formatCompact(0)}`,
-        })
-      } else {
-        wealth += payout
-        events.push({
-          year,
-          type: tier.id === 'unicorn' ? 'unicorn' : 'exit',
-          amount: payout,
-          label: tier.id === 'unicorn'
-            ? `Year ${year}: unicorn IPO — ${formatCompact(payout)} net equity`
-            : `Year ${year}: ${tier.id} exit — ${formatCompact(payout)} net equity`,
-        })
-      }
+      wealth += equity.payout
+      events.push({
+        year,
+        type: tier.id === 'fail' || tier.id === 'unicorn' ? tier.id : 'exit',
+        amount: equity.payout,
+        label: `Year ${year}: ${tier.id === 'unicorn' ? 'unicorn IPO' : tier.id === 'fail' ? 'out of cash' : `${tier.id} exit`} — ${formatCompact(equity.payout)} net equity`,
+      })
     }
-
     yearlyWealth.push(round(wealth))
   }
 
-  return { yearlyWealth, events, cashWealth: round(wealth) }
+  return { yearlyWealth, yearlyCompensation, events, equity }
 }
 
 // ---------------------------------------------------------------------------
@@ -352,8 +281,8 @@ function buildEngineers(seed) {
       const random = engineerRandom(seed, index)
       let simulation
 
-      if (archetype.id === 'loyal') simulation = simulateLoyal(random)
-      else if (archetype.id === 'hopper') simulation = simulateHopper(random)
+      if (archetype.id === 'loyal') simulation = simulateBigTech(PROMOTIONS, lerpRange(LOYAL_RAISE_RANGE, random()))
+      else if (archetype.id === 'hopper') simulation = simulateBigTech(HOPS, HOPPER_RAISE, true)
       else simulation = simulateStartup(random, tickets[i])
 
       const id = `${archetype.id}-${String(i + 1).padStart(2, '0')}`
@@ -361,8 +290,7 @@ function buildEngineers(seed) {
         id,
         archetype: archetype.id,
         cohortIndex: i,
-        yearlyWealth: simulation.yearlyWealth,
-        events: simulation.events,
+        ...simulation,
         finalWealth: simulation.yearlyWealth[YEARS],
       })
     }
@@ -404,6 +332,29 @@ function pickHero(cohort) {
     }
   }
   return best
+}
+
+function compensationSummary(startupCount, unicornCount) {
+  const money = (amount) => formatCompact(amount).toUpperCase()
+  const years = (moves) => `YR ${moves.map(({ year }) => year).join(' & ')}`
+  const signOn = HOPS.map(({ bonus }) => money(bonus).slice(1, -1)).join('–')
+  return {
+    loyal: [
+      { label: 'BASE', value: money(BIG_TECH_START.base) },
+      { label: 'STOCK', value: `${money(BIG_TECH_START.rsu)}/YR` },
+      { label: 'PROMOS', value: years(PROMOTIONS) },
+    ],
+    hopper: [
+      { label: 'START', value: money(BIG_TECH_START_TC) },
+      { label: `${HOPS.length} HOPS`, value: years(HOPS) },
+      { label: 'SIGN-ON', value: `+$${signOn}K` },
+    ],
+    startup: [
+      { label: 'BASE', value: money(STARTUP_START_TC) },
+      { label: 'EQUITY', value: `${STARTUP_EQUITY.grant * 100}% GRANT` },
+      { label: 'UNICORN', value: `${unicornCount} IN ${startupCount}` },
+    ],
+  }
 }
 
 /**
@@ -459,6 +410,16 @@ export function runCareerSim(seed = 42) {
     yearly,
     engineers,
     summary: {
+      engineerCount: engineers.length,
+      startupCount: startupCohort.length,
+      startupVestingYears: STARTUP_EQUITY.vestingYears,
+      startupGrant: STARTUP_EQUITY.grant,
+      startLevel: BIG_TECH_START.level,
+      finalLoyalLevel: PROMOTIONS.at(-1).level,
+      startBase: BIG_TECH_START.base,
+      startRsu: BIG_TECH_START.rsu,
+      hops: HOPS,
+      compBreakdown: compensationSummary(startupCohort.length, unicorns.length),
       medianByArch,
       meanByArch,
       medianWinner,
@@ -471,6 +432,7 @@ export function runCareerSim(seed = 42) {
             year: top.event.year,
             payout: top.event.amount,
             finalWealth: top.engineer.finalWealth,
+            exitValuation: top.engineer.equity.exitValuation,
           }
         : null,
       heroHopperId: pickHero(byArchetype('hopper')).id,

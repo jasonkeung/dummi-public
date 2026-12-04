@@ -31,6 +31,7 @@ export interface EngineerFrameState {
   reaction: number;
   visualState: 'fresh' | 'aged' | 'rich' | 'broke' | 'unicorn';
   prop: 'none' | 'mug' | 'bonus_bag' | 'equity_paper' | 'worthless_box' | 'cash_burst';
+  propLabel?: string;
   callout?: string;
 }
 
@@ -41,7 +42,7 @@ export interface CareerFrameState {
   year: number;
   years: number;
   sunset: boolean;
-  introLabel?: string;
+  intro?: {archetype: ArchetypeId; opacity: number};
   hook: boolean;
   caption?: {word: string; color: string; age: number};
   loftSign: 'normal' | 'shutdown' | 'ipo';

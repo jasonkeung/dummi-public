@@ -111,22 +111,29 @@ export type ArchetypeStatRow = {label: string; value: string};
 export type ArchetypeStatCardProps = Entrance & {
   rows: readonly [ArchetypeStatRow, ArchetypeStatRow, ArchetypeStatRow?];
   accent?: string;
+  layout?: 'rows' | 'columns';
 };
 
-export function ArchetypeStatCard({rows, accent = AMBER, progress = 1, opacity = 1, style}: ArchetypeStatCardProps) {
+export function ArchetypeStatCard({
+  rows, accent = AMBER, layout = 'rows', progress = 1, opacity = 1, style,
+}: ArchetypeStatCardProps) {
   const reveal = enter(progress);
+  const columns = layout === 'columns';
   return (
     <div style={{
       ...glass, position: 'absolute', left: 40, right: 120, bottom: 440, width: 'fit-content',
       maxWidth: 'calc(100% - 160px)', padding: '14px 22px', borderRadius: 22,
       borderLeft: `4px solid ${accent}`, display: 'grid',
-      gridTemplateColumns: 'max-content minmax(0, 1fr)', gap: '8px 24px',
+      gridTemplateColumns: columns ? 'none' : 'max-content minmax(0, 1fr)',
+      gridAutoFlow: columns ? 'column' : 'row', gap: '8px 24px',
       alignItems: 'baseline', opacity: opacity * reveal,
       transform: `translateY(${20 * (1 - reveal)}px)`, ...style,
     }}>
       {rows.map((row) => row && (
-        <div key={row.label} style={{display: 'contents'}}>
-          <span style={{color: accent, fontSize: 26, fontWeight: 800, textTransform: 'uppercase'}}>{row.label}</span>
+        <div key={row.label} style={columns
+          ? {display: 'grid', lineHeight: 1.05, gap: 5, textAlign: 'center', whiteSpace: 'nowrap'}
+          : {display: 'contents'}}>
+          <span style={{color: accent, fontSize: columns ? 28 : 26, fontWeight: 800, textTransform: 'uppercase'}}>{row.label}</span>
           <span style={{fontSize: 32, fontWeight: 900}}>{row.value}</span>
         </div>
       ))}

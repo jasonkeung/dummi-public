@@ -6,12 +6,12 @@
  *   script → edge-tts → trim only extreme dead air → measure exact MP3 length
  *   with ffprobe → emit a frame-accurate manifest the Remotion timeline drives.
  *
- * The narration is eight conversational shots (~55–62 s) told through three
+ * The narration is eight conversational shots (~61–66 s) told through three
  * human archetypes. No stat jargon: every dollar amount is read out of
  * `runCareerSim(seed).summary` and spoken the way a person would say it
  * ("ten million dollars"), so the audio can never drift from the numbers.
  *
- * Voice stays at a natural human rate (default `+17%`). There is **no** atempo
+ * Voice stays at a natural human rate (default `+8%`). There is **no** atempo
  * tempo warp — only pauses longer than 0.35 s get clipped.
  *
  *   node career-voiceover.mjs [--seed 42] [--dry-run] [--out <dir>]
@@ -21,14 +21,7 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  runCareerSim,
-  COHORT_SIZE,
-  HOP_RAISE_RANGE,
-  LOYALTY_TAX_YEAR,
-  SIGNING_BONUS,
-  YEARS,
-} from './career-sim.mjs'
+import { runCareerSim, LOYALTY_TAX_YEAR } from './career-sim.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -37,7 +30,7 @@ const VIDEO_FPS = 30
 const BREATH_FRAMES = 6
 const DEFAULT_SEED = 42
 const DEFAULT_VOICE = process.env.TTS_VOICE ?? 'en-US-AndrewNeural'
-const DEFAULT_RATE = process.env.TTS_RATE ?? '+17%'
+const DEFAULT_RATE = process.env.TTS_RATE ?? '+8%'
 const TARGET_WORDS_PER_SECOND = 3.3
 
 /** Pauses shorter than this are natural speech — leave them alone. */
@@ -84,24 +77,14 @@ function numberToWords(value) {
   return parts.join(' ')
 }
 
-/** Small counts (`2`, `30`, `90`) always read better as words. */
-function speakNumber(value) {
-  return value <= 999 ? underThousand(value) : numberToWords(value)
-}
-
 function capitalize(text) {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** Hyphenated compound for adjective use: `ten-million-dollar`. */
-const adjective = (value) => `${numberToWords(value).replace(/ /g, '-')}-dollar`
-
-/**
- * Round *down* so the phrase is always honest: a $229k gap becomes
- * "over two hundred thousand dollars", never an overstatement.
- */
-function roundDownTo(value, step) {
-  return Math.floor(value / step) * step
+/** Speak compact payout figures with the same rounding used on screen. */
+function speakMillions(value) {
+  const [whole, fraction] = (value / 1_000_000).toFixed(1).split('.').map(Number)
+  return `${numberToWords(whole)}${fraction ? ` point ${numberToWords(fraction)}` : ''} million`
 }
 
 function words(text) {
@@ -109,7 +92,7 @@ function words(text) {
 }
 
 // ---------------------------------------------------------------------------
-// Script — eight conversational shots, ~55–62 s at a natural pace
+// Script — eight conversational shots at a natural pace
 // ---------------------------------------------------------------------------
 
 /**
@@ -117,96 +100,61 @@ function words(text) {
  * spoken, and all of them are rounded to human units (millions, hundred-thousands).
  */
 export function careerScript(trace) {
-  const { summary } = trace
-  const roster = trace.engineers.length
-  const startupCohort = trace.engineers.filter((engineer) => engineer.archetype === 'startup')
-  const failuresPerThree = Math.min(3, Math.max(2, Math.round(summary.failureRateStartup * 3)))
+  const { summary, years } = trace
+  const { topUnicorn, hops, startupCount, unicornCount } = summary
+  const mugHop = hops.find(({ year }) => year === LOYALTY_TAX_YEAR)
+  const equityPercent = summary.startupGrant * 100
+  const grant = equityPercent === 0.5 ? 'half a percent' : `${equityPercent} percent`
+  const failures = Math.round(startupCount * summary.failureRateStartup)
+  const acquiredCount = startupCount - failures - unicornCount
+  const gap = Math.floor((summary.medianByArch.hopper - summary.medianByArch.loyal) / 10_000) * 10_000
 
-  const byId = new Map(trace.engineers.map((engineer) => [engineer.id, engineer]))
-  const loyalHero = byId.get(summary.heroLoyalId)
-  const hopperHero = byId.get(summary.heroHopperId)
-  const brokeHero = byId.get(summary.heroBrokeStartupId)
-
-  const firstRaise = (engineer) => {
-    const comps = engineer.events.filter((event) => event.type === 'raise').map((event) => event.amount ?? 0)
-    if (comps.length < 2) return 0
-    return Math.floor((comps[1] / comps[0] - 1) * 100)
-  }
-  const loyalRaise = Math.max(4, Math.min(7, firstRaise(loyalHero) || 5))
-  const firstHop = hopperHero?.events.find((event) => event.type === 'hop')
-  const hopRaise = Math.max(
-    Math.round(HOP_RAISE_RANGE[0] * 100),
-    Math.min(Math.round(HOP_RAISE_RANGE[1] * 100), firstHop
-      ? Math.round((firstHop.amount / 210_000 - 1) * 100)
-      : Math.round(((HOP_RAISE_RANGE[0] + HOP_RAISE_RANGE[1]) / 2) * 100)),
-  )
-
-  const loyaltyTax = roundDownTo(summary.medianByArch.hopper - summary.medianByArch.loyal, 100_000)
-  const taxWords = loyaltyTax > 0
-    ? numberToWords(loyaltyTax)
-    : `${numberToWords(roundDownTo(summary.medianByArch.hopper - summary.medianByArch.loyal, 10_000))}`
-
-  const payoff = summary.topUnicorn
-    ? roundDownTo(summary.topUnicorn.payout, 1_000_000)
-    : 0
-  const unicornYear = summary.topUnicorn?.year ?? YEARS
-  const brokeYear = brokeHero?.events.find((event) => event.type === 'fail')?.year ?? LOYALTY_TAX_YEAR
-
-  const shots = [
+  return [
     {
       id: 'hook_paradox',
-      text: `We simulated ${speakNumber(roster)} software engineers for ${speakNumber(YEARS)} years. `
-        + 'One guy made enough to buy a yacht—and almost everyone who copied him ended up dead last.',
+      text: `One guy made yacht money. Almost everyone who tried the same thing missed. `
+        + `We simulated ${numberToWords(summary.engineerCount)} software engineers over ${numberToWords(years)} years.`,
     },
     {
       id: 'meet_loyal',
-      text: 'First up: the Loyal Lifer. He joins one giant tech company out of college '
-        + 'and never leaves. '
-        + `Safe job, safe ${numberToWords(loyalRaise).replace(/ /g, '-')}-percent raises.`,
+      text: `The Loyal Lifer starts at level ${numberToWords(summary.startLevel)}. `
+        + `${capitalize(numberToWords(summary.startBase))} base, plus ${numberToWords(summary.startRsu)} in stock. `
+        + `Same company, all the way to level ${numberToWords(summary.finalLoyalLevel)}.`,
     },
     {
       id: 'meet_hopper',
-      text: 'Next: the Job-Hopper. Same big tech companies—except every two years '
-        + 'he walks across the street for a '
-        + `${numberToWords(hopRaise).replace(/ /g, '-')}-percent raise and a `
-        + `${adjective(SIGNING_BONUS)} signing bonus.`,
+      text: `The Job-Hopper starts with the same pay. He walks across the street for `
+        + `${numberToWords(hops.length)} strategic hops, taking a signing bonus and leaving some stock behind each time.`,
     },
     {
       id: 'meet_startup',
-      text: 'Finally: the Startup Gambler. Smaller paycheck, messy hoodie, big dreams—'
-        + 'and a stack of startup stock that could be worth millions, or worthless.',
+      text: `The Startup Gambler takes a smaller paycheck for ${grant} of a startup. `
+        + `It takes ${numberToWords(summary.startupVestingYears)} years to earn the whole grant.`,
     },
     {
       id: 'gag_loyalty_tax',
-      text: `Fast-forward to year ${speakNumber(brokeYear)}. The Loyal Lifer starts going gray `
-        + 'and gets a free company coffee mug. Meanwhile, the Job-Hopper strolls past '
-        + 'with another giant signing bonus.',
+      text: `Year ${numberToWords(LOYALTY_TAX_YEAR)}. The lifer starts going gray and gets a coffee mug. `
+        + `The hopper strolls by carrying a bonus check for ${numberToWords(mugHop.bonus)} dollars.`,
     },
     {
       id: 'gag_startup_wipeout',
-      text: 'At the startup loft, things get brutal. '
-        + `${capitalize(numberToWords(failuresPerThree))} out of three run out of cash. `
-        + 'Their equity dream turns into worthless paper.',
+      text: `At the startup loft, cash runs out. `
+        + `${capitalize(numberToWords(failures))} of ${numberToWords(startupCount)} get zero for their equity. `
+        + 'At least he gets to keep the box.',
     },
     {
       id: 'unicorn_jackpot',
-      text: summary.topUnicorn
-        ? `Then, in year ${speakNumber(unicornYear)}, one startup actually goes public. `
-          + `One lucky engineer out of ${speakNumber(startupCohort.length)} hits a `
-          + `${adjective(payoff)} jackpot.`
-        : `Then, by year ${speakNumber(YEARS)}, not one startup goes public. `
-          + `${capitalize(numberToWords(failuresPerThree))} out of three burnt out instead.`,
+      text: `${capitalize(numberToWords(acquiredCount))} get acquired—usually a nice check, rarely enough to beat Big Tech. `
+        + `Only ${numberToWords(unicornCount)} in ${startupCount === 100 ? 'a hundred' : numberToWords(startupCount)} `
+        + `hits the billion-dollar IPO, clearing ${speakMillions(topUnicorn.payout)} after tax.`,
     },
     {
       id: 'final_verdict',
-      text: `By year ${speakNumber(YEARS)}, the scoreboard is clear. `
-        + `Almost every startup gambler finished last. `
-        + `Staying loyal cost over ${taxWords} dollars. `
-        + 'Want the best odds of getting rich? Keep hopping.',
+      text: `At year ${numberToWords(years)}, the scoreboard tells the story. `
+        + `The typical hopper banked over ${numberToWords(gap)} dollars more than the lifer. `
+        + 'The gambler? One yacht. Everyone else at the dock.',
     },
   ]
-
-  return shots.map((shot) => ({ ...shot, text: capitalize(shot.text) }))
 }
 
 // ---------------------------------------------------------------------------
@@ -381,7 +329,7 @@ function parseArgs(argv) {
 function printSummary(trace) {
   const { summary } = trace
   const money = (value) => `$${Math.round(value).toLocaleString('en-US')}`
-  console.log(`Career sim — seed ${trace.seed}, ${trace.engineers.length} engineers, ${YEARS} years\n`)
+  console.log(`Career sim — seed ${trace.seed}, ${trace.engineers.length} engineers, ${trace.years} years\n`)
   for (const archetype of trace.archetypes) {
     console.log(
       `  ${archetype.label.padEnd(16)} median ${money(summary.medianByArch[archetype.id]).padStart(11)}`
@@ -389,7 +337,7 @@ function printSummary(trace) {
     )
   }
   console.log(`  median winner: ${summary.medianWinner}   mean winner: ${summary.meanWinner}`)
-  console.log(`  startup equity wiped out: ${Math.round(summary.failureRateStartup * 100)}% of ${COHORT_SIZE}`)
+  console.log(`  startup equity wiped out: ${Math.round(summary.failureRateStartup * 100)}% of ${summary.startupCount}`)
   if (summary.topUnicorn) {
     console.log(
       `  top unicorn: ${summary.topUnicorn.engineerId} — year ${summary.topUnicorn.year},`

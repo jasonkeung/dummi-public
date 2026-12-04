@@ -1,5 +1,6 @@
 import {AbsoluteFill} from 'remotion';
 import type {CareerTrace} from '../../../career-sim.mjs';
+import {ArchetypeStatCard} from '../shared/TinyHUD';
 import {careerMoney} from './director';
 import type {CareerFrameState} from './types';
 
@@ -60,7 +61,7 @@ function WealthChart({trace, opacity}: {trace: CareerTrace; opacity: number}) {
           ...pill, position: 'absolute', top: 30, right: 33, color: '#ffdf86', borderColor: '#f6c47290',
           background: '#342818', fontSize: 26, padding: '10px 18px',
         }}>
-          ★ 1 LUCKY GUY: {careerMoney(lucky.finalWealth, 1)}
+          ★ {trace.summary.unicornCount} LUCKY GUY: {careerMoney(lucky.finalWealth, 1)}
         </div>
       )}
       <svg width={CHART_WIDTH} height={CHART_HEIGHT} style={{position: 'absolute', inset: 0}}>
@@ -87,7 +88,8 @@ function WealthChart({trace, opacity}: {trace: CareerTrace; opacity: number}) {
 }
 
 export function CareerHUD({state, trace}: {state: CareerFrameState; trace: CareerTrace}) {
-  const {caption, chart, hook, introLabel} = state;
+  const {caption, chart, hook, intro} = state;
+  const archetype = intro && trace.archetypes.find(({id}) => id === intro.archetype);
   const age = caption?.age ?? 0;
   const scale = 1 - 0.1 * Math.max(0, 1 - age / 3) + 0.035 * Math.max(0, 1 - Math.abs(age - 3) / 5);
   const captionSize = Math.min(84, 1380 / (caption?.word.length || 1));
@@ -103,19 +105,33 @@ export function CareerHUD({state, trace}: {state: CareerFrameState; trace: Caree
           textAlign: 'center', padding: '12px 16px', fontSize: 37, letterSpacing: 0.2,
           borderColor: '#f6c472', background: '#211d2b',
         }}>
-          1 YACHT. 29 BROKE?
+          {trace.summary.unicornCount} IN {trace.summary.startupCount} HIT BIG
         </div>
       )}
       {chart.opacity > 0 && <AbsoluteFill style={{background: '#121726', opacity: chart.opacity * 0.44}} />}
       <WealthChart opacity={chart.opacity} trace={trace} />
-      {introLabel && (
-        <div style={{
-          ...pill, position: 'absolute', left: '50%', top: 1250, transform: 'translateX(-50%)',
-          color: state.engineers[0].color, textTransform: 'uppercase',
-          fontSize: 36, letterSpacing: 1.6, padding: '12px 24px',
-        }}>
-          {introLabel}
-        </div>
+      {intro && archetype && (
+        <>
+          <ArchetypeStatCard
+            rows={trace.summary.compBreakdown[intro.archetype]}
+            accent={archetype.color}
+            layout="columns"
+            progress={intro.opacity}
+            opacity={intro.opacity}
+            style={{
+              top: intro.archetype === 'hopper' ? 192 : 533,
+              bottom: 'auto', left: 0, right: 0, marginInline: 'auto',
+              padding: '9px 24px',
+            }}
+          />
+          <div style={{
+            ...pill, position: 'absolute', left: '50%', top: 1250, transform: 'translateX(-50%)',
+            color: archetype.color, textTransform: 'uppercase', opacity: intro.opacity,
+            fontSize: 36, letterSpacing: 1.6, padding: '12px 24px',
+          }}>
+            {archetype.label}
+          </div>
+        </>
       )}
       {caption && (
         <div style={{

@@ -153,6 +153,7 @@ function Loft({state}: {state: CareerFrameState}) {
   const sign = useMemo(() => plaque('STARTUP LOFT', '#ffe1a3', '#382435'), []);
   const shutdown = useMemo(() => plaque('OUT OF CASH', '#ffafa1', '#491c29'), []);
   const ipo = useMemo(() => ipoSign ? plaque(ipoSign, '#ffe287', '#52233d') : null, [ipoSign]);
+  const intro = state.shot === 'meet_startup';
   const launching = loftSign === 'ipo';
   const flash = impactAge < 27 && Math.floor(impactAge / 5) % 2 === 0;
   const flight = Math.max(0, impactAge - 4);
@@ -170,7 +171,8 @@ function Loft({state}: {state: CareerFrameState}) {
       {loftSign === 'shutdown' ? (
         <Sign at={[-0.20, 2.46, 1.51]} width={1.52} texture={shutdown} lit={flash} />
       ) : (
-        <Sign at={[0, 2.29, 1.40]} width={3.12} texture={ipo ?? sign} lit={launching && (flash || impactAge >= 27)} />
+        <Sign at={intro ? [-0.18, 2.46, 1.50] : [0, 2.29, 1.40]}
+          width={intro ? 2.52 : 3.12} texture={ipo ?? sign} lit={launching && (flash || impactAge >= 27)} />
       )}
       <Block at={[0.57, 2.94, 0.13]} size={[0.94, 0.25, 0.82]} color="#594653" />
       {height < 14 && (
@@ -401,16 +403,16 @@ function Face({engineer, skin, frame}: {engineer: EngineerFrameState; skin: stri
   );
 }
 
-function HandProp({prop, aged}: {prop: EngineerFrameState['prop']; aged: boolean}) {
+function HandProp({prop, label}: {prop: EngineerFrameState['prop']; label?: string}) {
   const isMug = prop === 'mug';
   const isPaper = prop === 'equity_paper';
   const isBag = prop === 'bonus_bag';
   const mark = useMemo(() => {
-    if (isMug) return plaque(aged ? '5-YR MUG' : 'COFFEE', '#253655', '#fff1db');
+    if (isMug) return plaque(label ?? 'COFFEE', '#253655', '#fff1db');
     if (isPaper) return plaque('EQUITY!', '#542b1b', '#ffd776');
-    if (isBag) return plaque('+$40K', '#e4ffb4', '#163d37');
+    if (isBag && label) return plaque(label, '#e4ffb4', '#163d37');
     return null;
-  }, [aged, isBag, isMug, isPaper]);
+  }, [isBag, isMug, isPaper, label]);
   if (!mark) return null;
   if (isMug) {
     return (
@@ -597,7 +599,7 @@ function Engineer({engineer, frame, impactAge, shadow}: {
                   <Orb at={[0, -0.30, 0.002]} size={[0.076, 0.08, 0.073]} color={skin} />
                   {holding && (
                     <group position={[0, -0.294, 0.044]} rotation={[-shoulderX - slump * 0.41, 0, -shoulderZ]}>
-                      <HandProp prop={prop} aged={aged} />
+                      <HandProp prop={prop} label={engineer.propLabel} />
                     </group>
                   )}
                 </group>

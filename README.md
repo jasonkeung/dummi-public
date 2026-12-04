@@ -39,11 +39,15 @@ as a Google OAuth redirect. The starter connects to the newly configured
 database for community puzzles and signed-in stats. Its source bundle
 contains no hosted user data.
 
-Follow the [Media setup guide](projects/media/backend/media/README.md) for the schema, storage, and OAuth configuration. The [worker guide](projects/media/worker/README.md) and [macOS guide](projects/media/macos/README.md) cover the optional processing and sync services.
+Follow the [Media setup guide](projects/media/backend/media/README.md) for the schema, storage, and OAuth configuration. The [worker guide](projects/media/worker/README.md) and [macOS guide](projects/media/macos/README.md) cover media processing and camera sync. The [Media product spec](projects/media/specs/product-spec.md) and [technical spec](projects/media/specs/tech-spec.md) describe the product and architecture.
+
+## Project specifications
+
+Each project under `projects/<project>/` stores its product, technical, and other project specifications in `projects/<project>/specs/`. For example, Media's checked-in specifications are in `projects/media/specs/`. Keep project-specific specs with their project rather than adding them to a repository-wide specs directory.
 
 ## CI and publication
 
-The CI workflow validates the web app, Media API, and synthetic worker and sync tests. Production deployment and a public license are pending. Review artwork provenance before publishing.
+The CI workflow validates the web app, Media API, and synthetic worker and sync tests. Media Phase 1 is live at `https://drive.jasonkeung.com/` with its API at `https://api.jasonkeung.com/api/media`. A public license is pending; review artwork provenance before publishing.
 
 The [Coolify guide](docs/deployment.md) covers the web and API Docker builds,
 separate hostnames, and the GitHub push deployment setup.

@@ -30,8 +30,17 @@ Never hold one static wide shot for 20 seconds. Cut and zoom dynamically to matc
 - **2–3 deadpan comedy beats per video:** Let visual props and expressions carry the jokes (e.g., a loyal worker getting a tiny `"5-YR MUG"` while a hopper strolls past with a bonus bag; a glowing equity sheet puffing into `$0` smoke).
 - When LLM agents are running a sim, surface their 1-sentence `thought` rationale as a short speech/thought bubble at key decision moments.
 
-## 5. Audio, Micro-SFX & Ending Pacing
-- **Event-driven micro-SFX:** Auto-trigger lightweight sound effects from simulation events (soft pop on routine actions, chime on gains/jackpots, dull buzz on failures/wipeouts, subtle whoosh on camera cuts, ticking ramp on time-lapses).
+## 5. Audio, Music Bed, Micro-SFX & Ending Pacing
+- **3-stem architecture (Voice + Music + SFX):** Mix three separate stems (Voice lead, section-driven Music bed, event-driven Micro-SFX) so audio levels or voice tracks can be tuned without re-rendering video frames.
+- **Section-driven music bed (follows the story, not a flat loop):**
+  - Match musical energy to story acts: lively rhythmic motif on the hook/intros → rising tension during escalation → **hard musical dropout (brief silence)** right before a shock event or deadpan joke so the punchline hits hard → warmer/softer bed (`~2 dB` lower) during the explanation/scoreboard → crisp button ending on the final word.
+  - Generate procedural/synthesized or CC0 rhythmic cues locked to the beat grid (zero copyright risk, `$0` cost).
+- **Word-keyed ducking:** Duck the music bed by **`-3 dB`** directly from `manifest.json` `words[]` speech spans (cleaner than reactive audio compressors) so the music gently blooms in natural sentence gaps and dips cleanly on quiet sentence-final words.
+- **Loudness & stem balance:**
+  - **Voice:** lead reference (`0 dB` relative, clean/unprocessed beyond gentle gain).
+  - **Music bed:** **`-10` to `-12 LU` below voice** after ducking (`~-9.5` to `-10 LU` on hook/action, `~-11.5` to `-12 LU` on explanation/charts).
+  - **Event-driven micro-SFX:** **`~-6 dB`** relative to voice — auto-triggered from simulation events (soft pop on routine actions, chime on gains/jackpots, dull buzz on failures/wipeouts, subtle whoosh on camera cuts, ticking ramp on time-lapses).
+  - **Master:** **`-14` to `-15 LUFS`** integrated, true-peak ceiling **`<= -1.2 dBTP`**, `48 kHz` stereo.
 - **No outro dead air:** Never fade out or say "thanks for watching." Cut immediately after the final punch word or a 1-rule cliffhanger.
 - **Loopable ending:** When possible, phrase the final beat so it flows seamlessly back into the opening hook on rewatch.
 

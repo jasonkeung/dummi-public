@@ -11,13 +11,10 @@
   "dependencies": {
     "@dummi/design-system": "0.1.0",
     "@supabase/supabase-js": "^2.50.5",
-    "@ui-sdk/core": "0.1.0-beta.17",
-    "@ui-sdk/react": "0.1.0-beta.17",
     "lucide-react": "^0.539.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^6.30.1",
-    "sonner": "^2.0.7",
     "use-webmcp-tool": "^0.4.0"
   },
   "devDependencies": {

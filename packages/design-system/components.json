@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "ui-sdk-nova",
+  "rsc": false,
+  "tsx": false,
+  "iconLibrary": "lucide",
+  "tailwind": {
+    "config": "",
+    "css": "src/tokens.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "aliases": {
+    "components": "@dummi/design-system",
+    "ui": "@dummi/design-system",
+    "utils": "@dummi/design-system/utils",
+    "lib": "@dummi/design-system/lib",
+    "hooks": "@dummi/design-system/hooks"
+  }
+}

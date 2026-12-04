@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Clapperboard, Images, Library, Settings2 } from 'lucide-react';
-import { Toaster, toast } from 'sonner';
+import { Toaster, toast } from '@dummi/design-system/toast';
 import { Card, CardContent } from '@dummi/design-system/card';
 import { useSupabase } from '@/contexts/SupabaseContext';
-import '@dummi/design-system/tokens.css';
 import { mediaRequest } from './api';
 import CameraBanner from './CameraBanner';
 import EditsView from './EditsView';
 import LibraryTimeline from './LibraryTimeline';
 import MediaSettings from './MediaSettings';
-import { Button } from './controls';
+import { Button } from '@dummi/design-system/button';
 
 const heading = 'font-(family-name:--font-display) font-semibold tracking-tight uppercase';
 
@@ -73,7 +72,6 @@ function SignedIn({ token, bridge, signOut }) {
         {access.error !== 403 && <Button variant="outline" onClick={() => { setAccess(null); setRetry((value) => value + 1); }}>Try again</Button>}
         <Button variant="ghost" onClick={signOut}>Sign out</Button>
       </div>}
-      <Toaster position="bottom-center" />
     </main>
   );
 
@@ -108,7 +106,6 @@ function SignedIn({ token, bridge, signOut }) {
           <EditsView token={token} />
         ) : <LibraryTimeline token={token} devices={access.devices} />}
       </main>
-      <Toaster position="bottom-center" />
     </>
   );
 }
@@ -116,6 +113,7 @@ function SignedIn({ token, bridge, signOut }) {
 export default function MediaApp({ returnPath = '/' }) {
   const { supabase, auth } = useSupabase();
   const [session, setSession] = useState(undefined);
+  const [container, setContainer] = useState(null);
   const bridge = window.dummiMacBridge;
 
   useEffect(() => {
@@ -148,9 +146,10 @@ export default function MediaApp({ returnPath = '/' }) {
   }
 
   return (
-    <div id="media-app" className="jk-design min-h-dvh bg-background text-foreground">
+    <div ref={setContainer} id="media-app" className="jk-design min-h-dvh bg-background text-foreground">
       <meta name="description" content="Media is your private library for photos and videos." />
       <meta name="application-name" content="Media" />
+      {container && <Toaster container={container} side="bottom" align="center" />}
       {session === undefined ? <main className="grid min-h-dvh place-items-center"><p role="status">Opening your library…</p></main>
         : session?.access_token ? <SignedIn key={session.user?.id} token={session.access_token} bridge={bridge} signOut={signOut} />
           : <SignedOut signIn={signIn} />}

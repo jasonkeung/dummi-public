@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { assetPath, mediaRequest } from './api';
 import { formatTimestamp } from './format';
-import { Button } from './controls';
+import { Button } from '@dummi/design-system/button';
 
 function SpeakerSelect({ token, utterance, speakers, onAssign, onCreated }) {
   const [adding, setAdding] = useState(false);

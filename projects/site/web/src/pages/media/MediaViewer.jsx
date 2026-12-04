@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Film, Images, X } from 'lucide-react';
-import { Button } from './controls';
+import { Button } from '@dummi/design-system/button';
 import { assetPath, mediaRequest, presignedUrl } from './api';
 import { captureDay, displayDate, readableMetadata } from './format';
 import { useCaptions } from './captions';
 import CaptionsBar from './CaptionsBar';
 import TranscriptPanel from './TranscriptPanel';
-import MediaDialog, { MediaDialogClose, MediaDialogTitle } from './MediaDialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@dummi/design-system/dialog';
 
 function AssetPreview({ token, asset, video, initialTimeMs }) {
   const [preview, setPreview] = useState(null);
@@ -155,24 +155,26 @@ export default function MediaViewer({ token, asset, devices, close, previous, ne
   }
 
   return (
-    <MediaDialog onClose={close} onKeyDown={navigate} initialFocus="#media-close-viewer" wide>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">{video ? 'Video' : 'Photo'}</p>
-          <MediaDialogTitle className="mt-1 break-all text-xl font-semibold">{asset.filename}</MediaDialogTitle>
+    <Dialog defaultOpen container={document.getElementById('media-app')} closeOnOutsidePress={false} onOpenChange={(open) => { if (!open) close(); }}>
+      <DialogContent onKeyDown={navigate} initialFocus="#media-close-viewer" showCloseButton={false} className="max-w-4xl">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">{video ? 'Video' : 'Photo'}</p>
+            <DialogTitle className="mt-1 break-all text-xl font-semibold">{asset.filename}</DialogTitle>
+          </div>
+          <div className="flex gap-0.5">
+            <Button variant="ghost" size="icon" aria-label="Previous item" onClick={previous} disabled={!previous}><ChevronLeft aria-hidden="true" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Next item" onClick={next} disabled={!next}><ChevronRight aria-hidden="true" /></Button>
+            <DialogClose id="media-close-viewer" variant="ghost" size="icon" aria-label="Close viewer"><X aria-hidden="true" /></DialogClose>
+          </div>
         </div>
-        <div className="flex gap-0.5">
-          <Button variant="ghost" size="icon" aria-label="Previous item" onClick={previous} disabled={!previous}><ChevronLeft aria-hidden="true" /></Button>
-          <Button variant="ghost" size="icon" aria-label="Next item" onClick={next} disabled={!next}><ChevronRight aria-hidden="true" /></Button>
-          <MediaDialogClose id="media-close-viewer" variant="ghost" size="icon" aria-label="Close viewer"><X aria-hidden="true" /></MediaDialogClose>
-        </div>
-      </div>
-      <AssetPreview key={`preview-${asset.id}`} token={token} asset={asset} video={video} initialTimeMs={initialTimeMs} />
-      <AssetDetails key={`details-${asset.id}`} token={token} asset={asset} devices={devices} />
-      <details className="mt-5 border-t border-border pt-3 text-sm text-muted-foreground">
-        <summary className="cursor-pointer">Notes</summary>
-        <p className="mt-2">Notes are coming later.</p>
-      </details>
-    </MediaDialog>
+        <AssetPreview key={`preview-${asset.id}`} token={token} asset={asset} video={video} initialTimeMs={initialTimeMs} />
+        <AssetDetails key={`details-${asset.id}`} token={token} asset={asset} devices={devices} />
+        <details className="mt-5 border-t border-border pt-3 text-sm text-muted-foreground">
+          <summary className="cursor-pointer">Notes</summary>
+          <p className="mt-2">Notes are coming later.</p>
+        </details>
+      </DialogContent>
+    </Dialog>
   );
 }

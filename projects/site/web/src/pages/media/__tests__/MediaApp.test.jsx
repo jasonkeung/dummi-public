@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from '@dummi/design-system/toast';
 import Site from '@/App';
 import MediaApp from '../App';
 
@@ -110,6 +111,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  toast.dismiss();
   document.getElementById('test-popovers')?.remove();
   window.history.replaceState(null, '', '/');
   vi.unstubAllEnvs();
@@ -167,7 +169,7 @@ describe('Media', () => {
     render(<MediaApp />);
     session(owner);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('This Google account does not have access');
+    expect(await screen.findByText(/This Google account does not have access/)).toHaveAttribute('role', 'alert');
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(bridge.getStatus).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
@@ -248,7 +250,7 @@ describe('Media', () => {
     await screen.findByText('Dunes.jpg');
     const [observer] = observers;
     act(() => observer.emit());
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load more items.');
+    expect(await screen.findByText(/Could not load more items/)).toHaveAttribute('role', 'alert');
     act(() => observer.emit());
     expect(catalogCalls()).toHaveLength(3);
     expect(screen.getByText('Dunes.jpg')).toBeVisible();
@@ -325,6 +327,7 @@ describe('Media', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Coast.mp4' });
     expect(dialog.closest('.jk-design')).not.toBeNull();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Close viewer' })).toHaveFocus());
     const player = await within(dialog).findByLabelText('Coast.mp4');
     expect(player).toHaveAttribute('src', `${storage}/coast-proxy.mp4`);
     expect(player).toHaveAttribute('playsinline');
@@ -364,10 +367,13 @@ describe('Media', () => {
     const free = within(banner).getByRole('button', { name: 'Free up 12.4 GB on camera' });
     await user.click(free);
     expect(bridge.clearVerified).not.toHaveBeenCalled();
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    const confirmation = await screen.findByRole('alertdialog', { name: /Free up space on/ });
+    await waitFor(() => expect(within(confirmation).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(confirmation).not.toBeInTheDocument();
     expect(bridge.clearVerified).not.toHaveBeenCalled();
     await user.click(free);
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Free up space' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Free up space' }));
     expect(bridge.clearVerified).toHaveBeenCalledExactlyOnceWith('mount-1');
     await waitFor(() => expect(free).not.toBeInTheDocument());
     await user.click(within(banner).getByRole('button', { name: 'Prepare to unplug' }));
@@ -402,11 +408,44 @@ describe('Media', () => {
 
     await user.type(await screen.findByRole('textbox', { name: 'Connection name' }), 'My Mac');
     await user.click(screen.getByRole('button', { name: 'Create token' }));
-    expect(await screen.findByRole('textbox', { name: 'New token' })).toHaveValue('dm_synthetic_example');
+    const disclosure = await screen.findByRole('dialog', { name: 'Your new connection token' });
+    expect(within(disclosure).getByRole('textbox', { name: 'New token' })).toHaveValue('dm_synthetic_example');
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByDisplayValue('dm_synthetic_example')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Revoke My Mac' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Revoke token' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke token' }));
     expect(await screen.findByText('No connections yet.')).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Connection name' })).toHaveFocus());
+  });
+
+  it('keeps token revocation open while busy and shows failures inside the confirmation', async () => {
+    const user = userEvent.setup();
+    const token = { id: 'mac-token', name: 'My Mac', scopes: ['ingest:write'] };
+    let finishRevoke;
+    endpoints((route, _query, request) => {
+      if (route === '/tokens') return reply({ tokens: [token] });
+      if (route === '/tokens/mac-token' && request.method === 'DELETE') {
+        return new Promise((resolve) => { finishRevoke = resolve; });
+      }
+    });
+
+    await start();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const trigger = await screen.findByRole('button', { name: 'Revoke My Mac' });
+    await user.click(trigger);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Revoke My Mac?' });
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke token' }));
+    expect(cancel).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeVisible();
+
+    finishRevoke(reply({}, 500));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not revoke the token. Try again.');
+    expect(cancel).toBeEnabled();
+    await user.keyboard('{Escape}');
+    expect(dialog).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });

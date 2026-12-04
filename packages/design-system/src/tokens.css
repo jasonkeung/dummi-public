@@ -4,8 +4,6 @@
    Scoped under .jk-design, where brand tokens also theme shadcn.
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=DM+Mono:wght@400;500&family=Karla:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
-
 .jk-design {
   /* ---- Base neutrals ---- */
   --ink-950: #02020A;
@@ -171,12 +169,6 @@
   --border: var(--border-subtle);
   --input: var(--border-default);
   --ring: var(--focus-ring);
-
-  background: var(--surface-page);
-  color: var(--text-primary);
-  font-family: var(--font-body);
-  min-height: 100vh;
-  transition: background var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard);
 }
 
 /* ---- Dark mode — toggled via data-theme="dark" on the .jk-design root ----
@@ -267,49 +259,4 @@
   --shadow-lg: 0 16px 48px rgba(90, 10, 65, 0.17);
 
   --glow-accent: 0 0 0 1px rgba(227, 28, 121, 0.28), 0 12px 32px rgba(227, 28, 121, 0.22);
-}
-
-.jk-design * { box-sizing: border-box; }
-
-.jk-design:not(.design-gallery) h1,
-.jk-design:not(.design-gallery) h2,
-.jk-design:not(.design-gallery) h3,
-.jk-design:not(.design-gallery) h4 {
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  font-weight: 600;
-  line-height: var(--leading-tight);
-  margin: 0;
-}
-
-.jk-design:not(.design-gallery) h1 { font-size: var(--text-display-lg); letter-spacing: var(--tracking-display-lg); }
-.jk-design:not(.design-gallery) h2 { font-size: var(--text-display-md); letter-spacing: var(--tracking-display-md); }
-.jk-design:not(.design-gallery) h3 { font-size: var(--text-display-sm); letter-spacing: var(--tracking-display-sm); }
-.jk-design:not(.design-gallery) h4 { font-size: var(--text-display-xs); letter-spacing: var(--tracking-display-xs); }
-
-.jk-design:not(.design-gallery) p {
-  font-family: var(--font-body);
-  font-size: var(--text-body-md);
-  line-height: var(--leading-normal);
-  margin: 0;
-}
-
-.jk-design:not(.design-gallery) a { color: var(--accent-primary); text-decoration: none; }
-.jk-design:not(.design-gallery) a:hover { color: var(--accent-primary-hover); text-decoration: underline; }
-
-.jk-design:not(.design-gallery) button { font-family: var(--font-body); }
-
-/* ---- Shared demo-page utility classes ---- */
-
-.jk-design .ds-eyebrow {
-  font-family: var(--font-mono);
-  font-size: var(--text-label-sm);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-label);
-  color: var(--text-tertiary);
-}
-
-@media (max-width: 640px) {
-  .jk-design:not(.design-gallery) h1 { font-size: var(--text-display-sm); }
-  .jk-design:not(.design-gallery) h2 { font-size: var(--text-display-xs); }
 }

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Camera, CircleCheck } from 'lucide-react';
-import { Button } from './controls';
-import MediaDialog, { MediaDialogClose, MediaDialogDescription, MediaDialogTitle } from './MediaDialog';
+import { Button } from '@dummi/design-system/button';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
+} from '@dummi/design-system/alert-dialog';
 
 const states = new Set(['connected', 'backing-up', 'preparing', 'ready']);
 const bytesFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
@@ -108,14 +111,16 @@ export default function CameraBanner({ bridge }) {
         </div>
       </section>
       {confirmationOpen && (
-        <MediaDialog onClose={() => setConfirm(null)} initialFocus="#media-cancel-clear">
-          <MediaDialogTitle className="text-xl font-semibold">Free up space on {camera.name}?</MediaDialogTitle>
-          <MediaDialogDescription className="mt-2 text-muted-foreground">Only items that are safely backed up will be removed from this camera. They will stay in your library.</MediaDialogDescription>
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
-            <MediaDialogClose id="media-cancel-clear" variant="outline">Cancel</MediaDialogClose>
-            <Button variant="destructive" onClick={() => act('clearVerified')}>Free up space</Button>
-          </div>
-        </MediaDialog>
+        <AlertDialog defaultOpen container={document.getElementById('media-app')} onOpenChange={(open) => { if (!open) setConfirm(null); }}>
+          <AlertDialogContent initialFocus="#media-cancel-clear">
+            <AlertDialogTitle>Free up space on {camera.name}?</AlertDialogTitle>
+            <AlertDialogDescription>Only items that are safely backed up will be removed from this camera. They will stay in your library.</AlertDialogDescription>
+            <AlertDialogFooter>
+              <AlertDialogCancel id="media-cancel-clear">Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => act('clearVerified')}>Free up space</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
     </>
   );

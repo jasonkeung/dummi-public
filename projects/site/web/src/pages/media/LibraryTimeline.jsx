@@ -5,7 +5,7 @@ import { assetPath, mediaRequest, presignedUrl } from './api';
 import { displayDate, formatTimestamp, mediaGroups, readableMetadata } from './format';
 import MediaViewer from './MediaViewer';
 import SearchBar from './SearchBar';
-import { Button } from './controls';
+import { Button } from '@dummi/design-system/button';
 
 const filters = [['all', 'All'], ['video', 'Videos'], ['image', 'Photos']];
 const galleryTypes = new Set(['video', 'image']);

@@ -3,9 +3,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from supabase import create_client
 
 from connections.routes import router as connections_router
+from db import create_pool
 from media.router import router
 from wordhunt.routes import router as wordhunt_router
 from wordle.routes import router as wordle_router
@@ -13,10 +13,13 @@ from wordle.routes import router as wordle_router
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_SERVICE_KEY")
-    application.state.media_supabase = create_client(url, key) if url and key else None
-    yield
+    pool = create_pool()
+    application.state.db_pool = pool
+    try:
+        yield
+    finally:
+        if pool is not None:
+            pool.close()
 
 
 app = FastAPI(title="Dummi", lifespan=lifespan)

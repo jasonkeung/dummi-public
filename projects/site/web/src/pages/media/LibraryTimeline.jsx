@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Film, Images, MapPin, Play, RefreshCw, Search } from 'lucide-react';
 import { Card } from '@dummi/design-system/card';
 import { assetPath, mediaRequest, presignedUrl } from './api';
-import { displayDate, mediaGroups, readableMetadata } from './format';
+import { displayDate, formatTimestamp, mediaGroups, readableMetadata } from './format';
 import MediaViewer from './MediaViewer';
-import { Button, Input } from './controls';
+import SearchBar from './SearchBar';
+import { Button } from '@dummi/design-system/button';
 
 const filters = [['all', 'All'], ['video', 'Videos'], ['image', 'Photos']];
 const galleryTypes = new Set(['video', 'image']);
@@ -76,6 +77,10 @@ export default function LibraryTimeline({ token, devices }) {
   const { filter, offset, revision, attempt } = request;
   const [selectedId, setSelectedId] = useState(null);
   const [result, setResult] = useState(null);
+  const [search, setSearch] = useState({ active: false, query: '', results: null, loading: false, error: null });
+  const [moment, setMoment] = useState(null);
+  const [momentBusy, setMomentBusy] = useState(false);
+  const [momentError, setMomentError] = useState(false);
   const sentinel = useRef(null);
   const accessToken = useRef(token);
   const current = result?.filter === filter && result.revision === revision;
@@ -162,6 +167,42 @@ export default function LibraryTimeline({ token, devices }) {
     setRequest((previous) => ({ filter: nextFilter, offset: 0, revision: previous.revision + 1, attempt: 0 }));
   }
 
+  async function runSearch(query) {
+    setSearch({ active: true, query, results: null, loading: true, error: null });
+    setMoment(null);
+    setMomentError(false);
+    try {
+      const { results } = await mediaRequest(token, `/search?q=${encodeURIComponent(query)}&limit=20`);
+      setSearch({ active: true, query, results, loading: false, error: null });
+    } catch (failure) {
+      setSearch({ active: true, query, results: null, loading: false, error: failure.status || true });
+    }
+  }
+
+  function clearSearch() {
+    setSearch({ active: false, query: '', results: null, loading: false, error: null });
+    setMoment(null);
+    setMomentError(false);
+  }
+
+  async function playMoment(item) {
+    setMomentError(false);
+    const existing = ordered.find(({ id }) => id === item.asset_id);
+    if (existing) {
+      setMoment({ asset: existing, initialTimeMs: item.start_ms });
+      return;
+    }
+    setMomentBusy(true);
+    try {
+      const asset = await mediaRequest(token, assetPath(item.asset_id));
+      setMoment({ asset, initialTimeMs: item.start_ms });
+    } catch {
+      setMomentError(true);
+    } finally {
+      setMomentBusy(false);
+    }
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4 pt-8 sm:pt-12">
@@ -169,51 +210,91 @@ export default function LibraryTimeline({ token, devices }) {
           <h1 className="font-(family-name:--font-display) text-5xl leading-none font-semibold tracking-tight uppercase sm:text-6xl">Library</h1>
           <p className="mt-2 text-muted-foreground">Your photos and videos, together.</p>
         </div>
-        <div className="relative w-full max-w-56">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" aria-label="Search library (coming later)" placeholder="Search · coming later" disabled className="pl-9" />
-        </div>
+        <SearchBar onSearch={runSearch} onClear={clearSearch} searching={search.loading} active={search.active} />
       </div>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
-        <div className="flex items-center gap-1.5" role="group" aria-label="Media type">
-          {filters.map(([value, label]) => (
-            <Button key={value} size="sm" variant={filter === value ? 'secondary' : 'ghost'} className="rounded-full px-4" aria-pressed={filter === value} onClick={() => choose(value)}>
-              {label}
-            </Button>
-          ))}
+      {search.active ? (
+        <div className="mt-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
+            <h2 className="text-lg font-semibold">Results for “{search.query}”</h2>
+            <span className="text-sm text-muted-foreground">{search.results?.length ?? 0} moment{(search.results?.length ?? 0) === 1 ? '' : 's'}</span>
+          </div>
+          {search.loading && <p role="status" className="mt-6 text-sm text-muted-foreground">Searching your library…</p>}
+          {search.error && <Card className="mt-6 items-start gap-3 p-5">
+            <p role="alert">Could not search your library.</p>
+            <Button variant="outline" onClick={() => runSearch(search.query)}>Try again</Button>
+          </Card>}
+          {!search.loading && !search.error && search.results && search.results.length === 0 && (
+            <Card className="mt-6 grid justify-items-center gap-2 border-dashed border-input p-10 text-center shadow-none">
+              <Search aria-hidden="true" className="size-8 text-(--accent-primary-hover)" />
+              <h2 className="text-lg font-semibold">No moments found</h2>
+              <p className="text-sm text-muted-foreground">Try a different search.</p>
+            </Card>
+          )}
+          {!search.loading && !search.error && search.results && search.results.length > 0 && (
+            <ul className="mt-4 divide-y divide-border">
+              {search.results.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{item.description}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                      <span className="font-mono">{formatTimestamp(item.start_ms)}–{formatTimestamp(item.end_ms)}</span>
+                      <span className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-xs">{item.source_kind}</span>
+                    </p>
+                  </div>
+                  <Button size="sm" onClick={() => playMoment(item)} disabled={momentBusy}><Play aria-hidden="true" /> Play moment</Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {momentError && <p role="alert" className="mt-3 text-sm text-destructive">Could not open that moment.</p>}
         </div>
-        <div className="flex gap-1">
-          <Button variant="ghost" size="sm" disabled title="Trips are coming later">Trips <span className="sr-only">(coming later)</span></Button>
-          <Button variant="ghost" size="icon" aria-label="Refresh library" onClick={() => refresh()} disabled={loading} title="Refresh library"><RefreshCw aria-hidden="true" /></Button>
-        </div>
-      </div>
-      <Timeline groups={groups} select={setSelectedId} token={token} />
-      <p role="status" className={loading ? 'mt-8 text-sm text-muted-foreground' : 'sr-only'}>
-        {loading ? `Loading ${offset ? 'more items' : 'your library'}…` : ''}
-      </p>
-      {error && <Card className="mt-8 items-start gap-3 p-5">
-        <p role="alert">{error === 403 ? 'This Google account does not have access to Media.'
-          : offset ? 'Could not load more items.' : 'Could not load your library.'}</p>
-        {(offset > 0 || error !== 403) && (
-          <Button variant="outline" onClick={() => setRequest((previous) => previous === request
-            ? { ...previous, attempt: previous.attempt + 1 } : previous)}>Try again</Button>
-        )}
-      </Card>}
-      {!loading && !error && assets.length === 0 && nextOffset === null && (
-        <Card className="mt-12 grid justify-items-center gap-2 border-dashed border-input p-10 text-center shadow-none">
-          <Images aria-hidden="true" className="size-8 text-(--accent-primary-hover)" />
-          <h2 className="text-lg font-semibold">{filter === 'all' ? 'Your library is empty' : `No ${filter === 'video' ? 'videos' : 'photos'} yet`}</h2>
-          <p className="text-sm text-muted-foreground">{filter === 'all' ? 'Photos and videos will appear here after your first backup.' : 'Try the All filter to see everything in your library.'}</p>
-        </Card>
-      )}
-      {canPreload && <div ref={sentinel} aria-hidden="true" className="h-px" />}
-      {!loading && !error && assets.length > 0 && nextOffset === null && (
-        <p className="mt-8 text-sm text-muted-foreground">End of library</p>
+      ) : (
+        <>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+            <div className="flex items-center gap-1.5" role="group" aria-label="Media type">
+              {filters.map(([value, label]) => (
+                <Button key={value} size="sm" variant={filter === value ? 'secondary' : 'ghost'} className="rounded-full px-4" aria-pressed={filter === value} onClick={() => choose(value)}>
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" disabled title="Trips are coming later">Trips <span className="sr-only">(coming later)</span></Button>
+              <Button variant="ghost" size="icon" aria-label="Refresh library" onClick={() => refresh()} disabled={loading} title="Refresh library"><RefreshCw aria-hidden="true" /></Button>
+            </div>
+          </div>
+          <Timeline groups={groups} select={setSelectedId} token={token} />
+          <p role="status" className={loading ? 'mt-8 text-sm text-muted-foreground' : 'sr-only'}>
+            {loading ? `Loading ${offset ? 'more items' : 'your library'}…` : ''}
+          </p>
+          {error && <Card className="mt-8 items-start gap-3 p-5">
+            <p role="alert">{error === 403 ? 'This Google account does not have access to Media.'
+              : offset ? 'Could not load more items.' : 'Could not load your library.'}</p>
+            {(offset > 0 || error !== 403) && (
+              <Button variant="outline" onClick={() => setRequest((previous) => previous === request
+                ? { ...previous, attempt: previous.attempt + 1 } : previous)}>Try again</Button>
+            )}
+          </Card>}
+          {!loading && !error && assets.length === 0 && nextOffset === null && (
+            <Card className="mt-12 grid justify-items-center gap-2 border-dashed border-input p-10 text-center shadow-none">
+              <Images aria-hidden="true" className="size-8 text-(--accent-primary-hover)" />
+              <h2 className="text-lg font-semibold">{filter === 'all' ? 'Your library is empty' : `No ${filter === 'video' ? 'videos' : 'photos'} yet`}</h2>
+              <p className="text-sm text-muted-foreground">{filter === 'all' ? 'Photos and videos will appear here after your first backup.' : 'Try the All filter to see everything in your library.'}</p>
+            </Card>
+          )}
+          {canPreload && <div ref={sentinel} aria-hidden="true" className="h-px" />}
+          {!loading && !error && assets.length > 0 && nextOffset === null && (
+            <p className="mt-8 text-sm text-muted-foreground">End of library</p>
+          )}
+        </>
       )}
       {selection >= 0 && (
         <MediaViewer token={token} asset={ordered[selection]} devices={devices} close={() => setSelectedId(null)}
           previous={selection > 0 ? () => setSelectedId(ordered[selection - 1].id) : null}
           next={selection < ordered.length - 1 ? () => setSelectedId(ordered[selection + 1].id) : null} />
+      )}
+      {moment && (
+        <MediaViewer token={token} asset={moment.asset} devices={devices} close={() => setMoment(null)} initialTimeMs={moment.initialTimeMs} />
       )}
     </>
   );

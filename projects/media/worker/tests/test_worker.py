@@ -22,6 +22,7 @@ ASSET_ID = UUID(int=1)
 ORIGINAL = "camera/DCIM/object"
 THUMB = f"derivatives/{ASSET_ID}/thumb.jpg"
 PROXY = f"derivatives/{ASSET_ID}/proxy_720p.mp4"
+AUDIO = f"derivatives/{ASSET_ID}/audio.m4a"
 
 
 def make_job(job_type, attempt=1):
@@ -76,6 +77,7 @@ class FakeQueue:
         }
         self.derivatives = {}
         self.completions = []
+        self.enqueued = []
 
     def asset(self, _job):
         return self.original
@@ -85,6 +87,9 @@ class FakeQueue:
 
     def upsert_derivatives(self, _job, keys):
         self.derivatives.update(keys)
+
+    def enqueue_asset_job(self, _job, job_type, payload=None):
+        self.enqueued.append((job_type, payload))
 
     def finish(self, job, error):
         self.completions.append((job, error))
@@ -168,8 +173,11 @@ class MediaJobsTest(TestCase):
         reads = store.reads
         self.assertIsNone(self.exercise(queue, store, "generate_proxy", 3))
         self.assertEqual(store.reads, reads)
-        self.assertEqual(store.uploads, [THUMB, PROXY])
-        self.assertEqual(queue.derivatives, {"thumbnail": THUMB, "proxy": PROXY})
+        self.assertEqual(store.uploads, [THUMB, PROXY, AUDIO])
+        self.assertEqual(
+            queue.derivatives,
+            {"thumbnail": THUMB, "proxy": PROXY, "audio": AUDIO},
+        )
 
         thumb, jpeg_type = store.objects[THUMB]
         with Image.open(BytesIO(thumb)) as photo:
@@ -334,47 +342,38 @@ class MediaJobsTest(TestCase):
 
 class QueueTest(TestCase):
     def test_retry_backoff_and_terminal_failure_use_the_exact_claim(self):
-        requests = []
+        calls = []
 
-        def handle(request):
-            requests.append(request)
-            return httpx.Response(200, json=[{"id": "test-job"}])
+        class FakeCursor:
+            def fetchone(self):
+                return {"id": "test-job"}
 
-        with httpx.Client(
-            base_url="https://unused.test/", transport=httpx.MockTransport(handle)
-        ) as client:
-            queue = MediaQueue(client)
-            for attempt in (1, 2, 3):
-                self.assertTrue(
-                    queue.finish(make_job("generate_proxy", attempt), "failed")
-                )
+        class FakeConn:
+            def execute(self, sql, params):
+                calls.append((sql, params))
+                return FakeCursor()
 
-        first, second, third = (json.loads(request.content) for request in requests)
-        self.assertEqual(
-            [first["status"], second["status"], third["status"]],
-            ["queued", "queued", "failed"],
-        )
-        self.assertEqual(first["claimed_at"], None)
-        self.assertEqual(first["finished_at"], None)
-        issued = datetime.fromisoformat(third["finished_at"])
-        self.assertAlmostEqual(
-            (datetime.fromisoformat(first["available_at"]) - issued).total_seconds(),
-            30,
-            delta=1,
-        )
-        self.assertAlmostEqual(
-            (datetime.fromisoformat(second["available_at"]) - issued).total_seconds(),
-            60,
-            delta=1,
-        )
-        self.assertNotIn("available_at", third)
-        for request in requests:
-            self.assertEqual(request.url.path, "/media_jobs")
-            self.assertEqual(request.url.params["status"], "eq.running")
-            self.assertEqual(request.url.params["worker_id"], "eq.test-worker")
-            self.assertEqual(
-                request.url.params["claimed_at"], "eq.2026-01-01T00:00:00+00:00"
+        queue = MediaQueue(FakeConn())
+        for attempt in (1, 2, 3):
+            self.assertTrue(
+                queue.finish(make_job("generate_proxy", attempt), "failed")
             )
+
+        first, second, third = (params for _sql, params in calls)
+        self.assertEqual([first[0], second[0], third[0]], ["queued", "queued", "failed"])
+        self.assertIsNone(first[4])
+        self.assertIsNone(first[5])
+        issued = third[5]
+        self.assertAlmostEqual((first[2] - issued).total_seconds(), 30, delta=1)
+        self.assertAlmostEqual((second[2] - issued).total_seconds(), 60, delta=1)
+        self.assertIsNone(third[2])
+        for sql, params in calls:
+            self.assertIn("UPDATE media_jobs", sql)
+            self.assertIn("status = 'running'", sql)
+            self.assertEqual(params[6], "test-job")
+            self.assertEqual(params[7], "test-owner")
+            self.assertEqual(params[8], "test-worker")
+            self.assertEqual(params[9], "2026-01-01T00:00:00+00:00")
 
     def test_shutdown_drains_the_only_active_job_without_claiming_more(self):
         started, allow_finish, shutdown = Event(), Event(), Event()

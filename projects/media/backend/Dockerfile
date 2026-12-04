@@ -11,7 +11,7 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home dummi
 
-COPY main.py .
+COPY main.py db.py supabase_auth.py .
 COPY media/ media/
 COPY connections/ connections/
 COPY wordhunt/ wordhunt/

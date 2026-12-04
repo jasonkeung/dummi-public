@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight } from 'lucide-react';
-import { GalleryButton } from '../components/gallery-controls';
+import { Button } from '@dummi/design-system/button';
 import farmhouseDusk from '../art/farmhouse-dusk.png';
 
 export function Hero() {
@@ -14,9 +14,9 @@ export function Hero() {
           The colors, type, and components behind Jason Keung’s site. Try them in three themes and see how they work together.
         </p>
         <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <GalleryButton render={<a href="#components" />} size="lg" className="px-4">
+          <Button render={<a href="#components" />} size="lg" className="px-4">
             Explore components <ArrowDown aria-hidden="true" />
-          </GalleryButton>
+          </Button>
           <a href="#foundations" className="gallery-text-link inline-flex min-h-11 items-center gap-1.5 font-bold">
             View foundations <ArrowRight size={16} aria-hidden="true" />
           </a>

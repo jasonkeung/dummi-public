@@ -4,9 +4,12 @@ from base64 import b64decode
 from typing import Annotated, Literal
 from uuid import UUID
 
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.routing import APIRoute
-from postgrest.exceptions import APIError
+from psycopg import errors as pg_errors
+from psycopg.sql import SQL, Identifier
+from psycopg.types.json import Jsonb
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -14,6 +17,7 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from .auth import (
@@ -26,8 +30,14 @@ from .auth import (
     require_scope,
     token_hash,
 )
+from .captions import format_srt, format_vtt, rebase_utterances_for_clips
 from .catalog import AssetRegistration, AssetStatus, MediaType, media_format
 from .config import configured_blob_store
+from .providers import (
+    EmbeddingProvider,
+    ProviderNotConfiguredError,
+    TranslationProvider,
+)
 from .storage import (
     DERIVATIVE_FILENAMES,
     Blob,
@@ -43,6 +53,9 @@ MAX_UPLOAD_BYTES = 5 * 1024**3 - 5 * 1024**2
 NAME = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
 ]
+TITLE = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
 SHA256_PATTERN = r"^[0-9a-f]{64}$"
 TOKEN_FIELDS = ("id", "name", "scopes", "created_at")
 DISPLAY_DERIVATIVES = ("thumbnail", "proxy")
@@ -57,7 +70,7 @@ class PrivateRoute(APIRoute):
                 response = await handler(request)
             except StorageError:
                 raise HTTPException(503, "Media storage unavailable") from None
-            except APIError:
+            except psycopg.Error:
                 raise HTTPException(502, "Media catalog unavailable") from None
             response.headers["Cache-Control"] = "no-store"
             return response
@@ -69,6 +82,8 @@ router = APIRouter(route_class=PrivateRoute)
 IngestWriter = Annotated[Principal, Depends(require_scope("ingest:write"))]
 CatalogReader = Annotated[Principal, Depends(require_scope("catalog:read"))]
 UrlSigner = Annotated[Principal, Depends(require_scope("media:presign"))]
+EditWriter = Annotated[Principal, Depends(require_scope("edits:write"))]
+AnnotationWriter = Annotated[Principal, Depends(require_scope("annotations:write"))]
 
 
 class Input(BaseModel):
@@ -95,6 +110,54 @@ class DeviceUpdate(Input):
 class TokenCreate(Input):
     name: NAME
     scopes: list[Scope] = Field(min_length=1, max_length=5)
+
+
+class Clip(Input):
+    asset_id: UUID
+    start_ms: int = Field(ge=0)
+    end_ms: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def ordered_window(self):
+        if self.end_ms <= self.start_ms:
+            raise ValueError("end_ms must be greater than start_ms")
+        return self
+
+
+class CaptionOptions(Input):
+    enabled: bool = True
+    language: str | None = None
+    burn_in: bool = False
+    exclude_background: bool = True
+
+
+class EditCreate(Input):
+    title: TITLE
+    clips: list[Clip] = Field(min_length=1, max_length=100)
+    captions: CaptionOptions = Field(default_factory=CaptionOptions)
+    quality: Literal["proxy", "original"] = "proxy"
+
+
+class SpeakerCreate(Input):
+    name: NAME
+    is_recurring: bool = True
+
+
+class SpeakerUpdate(Input):
+    name: NAME | None = None
+    is_recurring: bool | None = None
+
+    @field_validator("name", "is_recurring")
+    @classmethod
+    def reject_explicit_null(cls, value):
+        if value is None:
+            raise ValueError("Speaker fields cannot be null")
+        return value
+
+
+class UtteranceUpdate(Input):
+    speaker_id: UUID | None = None
+    is_background: bool | None = None
 
 
 class Upload(Input):
@@ -145,31 +208,38 @@ def _store(request: Request) -> BlobStore:
     )
 
 
-def _owned(db, table: str, principal: Principal, columns: str = "*"):
-    return db.table(table).select(columns).eq("owner_id", str(principal.owner_id))
-
-
-def _find(query) -> dict | None:
-    rows = query.limit(1).execute().data
-    return rows[0] if rows else None
+def _vector_literal(vector: list[float] | None) -> str | None:
+    if vector is None:
+        return None
+    return "[" + ",".join(str(float(v)) for v in vector) + "]"
 
 
 def _asset(db, principal: Principal, asset_id: UUID) -> dict:
-    row = _find(_owned(db, "media_assets", principal).eq("id", str(asset_id)))
+    row = db.execute(
+        "SELECT * FROM media_assets WHERE owner_id = %s AND id = %s LIMIT 1",
+        (str(principal.owner_id), str(asset_id)),
+    ).fetchone()
     if row is None:
         raise HTTPException(404, "Media asset not found")
-    return row
+    return dict(row)
 
 
 def _device(db, principal: Principal, device_id: UUID) -> dict:
-    row = _find(_owned(db, "media_devices", principal).eq("id", str(device_id)))
+    row = db.execute(
+        "SELECT * FROM media_devices WHERE owner_id = %s AND id = %s LIMIT 1",
+        (str(principal.owner_id), str(device_id)),
+    ).fetchone()
     if row is None:
         raise HTTPException(404, "Media device not found")
-    return row
+    return dict(row)
 
 
 def _by_hash(db, principal: Principal, sha256: str) -> dict | None:
-    return _find(_owned(db, "media_assets", principal).eq("sha256", sha256))
+    row = db.execute(
+        "SELECT * FROM media_assets WHERE owner_id = %s AND sha256 = %s LIMIT 1",
+        (str(principal.owner_id), sha256),
+    ).fetchone()
+    return dict(row) if row is not None else None
 
 
 def _matches_upload(blob: Blob, data: Upload) -> bool:
@@ -184,22 +254,24 @@ def _matches_upload(blob: Blob, data: Upload) -> bool:
 def list_devices(principal: Authenticated, db: CatalogDB):
     if not (principal.permits("catalog:read") or principal.permits("ingest:write")):
         raise HTTPException(403, "Token scope is insufficient")
-    return {
-        "devices": _owned(db, "media_devices", principal)
-        .order("created_at")
-        .execute()
-        .data
-    }
+    rows = db.execute(
+        "SELECT * FROM media_devices WHERE owner_id = %s ORDER BY created_at",
+        (str(principal.owner_id),),
+    ).fetchall()
+    return {"devices": [dict(row) for row in rows]}
 
 
 @router.post("/devices", status_code=201)
 def create_device(data: DeviceCreate, principal: Owner, db: CatalogDB):
-    return (
-        db.table("media_devices")
-        .insert({"owner_id": str(principal.owner_id), **data.model_dump()})
-        .execute()
-        .data[0]
-    )
+    row = db.execute(
+        """
+        INSERT INTO media_devices (owner_id, name, auto_clear_verified)
+        VALUES (%s, %s, %s)
+        RETURNING *
+        """,
+        (str(principal.owner_id), data.name, data.auto_clear_verified),
+    ).fetchone()
+    return dict(row)
 
 
 @router.patch("/devices/{device_id}")
@@ -207,17 +279,19 @@ def update_device(device_id: UUID, data: DeviceUpdate, principal: Owner, db: Cat
     changes = data.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(422, "At least one device field is required")
-    rows = (
-        db.table("media_devices")
-        .update(changes)
-        .eq("owner_id", str(principal.owner_id))
-        .eq("id", str(device_id))
-        .execute()
-        .data
+    assignments = SQL(", ").join(
+        SQL("{} = %s").format(Identifier(column)) for column in changes
     )
-    if not rows:
+    query = SQL(
+        "UPDATE media_devices SET {} WHERE owner_id = %s AND id = %s RETURNING *"
+    ).format(assignments)
+    row = db.execute(
+        query,
+        (*changes.values(), str(principal.owner_id), str(device_id)),
+    ).fetchone()
+    if row is None:
         raise HTTPException(404, "Media device not found")
-    return rows[0]
+    return dict(row)
 
 
 @router.post("/ingest/presign")
@@ -288,12 +362,10 @@ def complete_ingest(
             sha256=data.sha256,
             device_id=data.device_id,
         ).register(db, principal.owner_id)
-    except APIError as exc:
-        if exc.code == "23505":
-            raise HTTPException(
-                409, "Digest conflicts with an existing catalog entry"
-            ) from None
-        raise
+    except pg_errors.UniqueViolation:
+        raise HTTPException(
+            409, "Digest conflicts with an existing catalog entry"
+        ) from None
 
 
 def _with_derivatives(
@@ -301,19 +373,24 @@ def _with_derivatives(
 ) -> list[dict]:
     if not rows:
         return rows
-    derivatives = (
-        _owned(db, "media_derivatives", principal, "asset_id,kind,status,storage_key")
-        .in_("asset_id", [row["id"] for row in rows])
-        .in_("kind", list(DISPLAY_DERIVATIVES))
-        .execute()
-        .data
-    )
-    by_asset_kind = {(row["asset_id"], row["kind"]): row for row in derivatives}
+    asset_ids = [str(row["id"]) for row in rows]
+    derivatives = db.execute(
+        """
+        SELECT asset_id, kind, status, storage_key
+        FROM media_derivatives
+        WHERE owner_id = %s
+          AND asset_id = ANY(%s::uuid[])
+          AND kind = ANY(%s)
+        """,
+        (str(principal.owner_id), asset_ids, list(DISPLAY_DERIVATIVES)),
+    ).fetchall()
+    by_asset_kind = {(str(row["asset_id"]), row["kind"]): row for row in derivatives}
     store = None
     for asset in rows:
         asset["derivatives"] = {}
+        asset_id_str = str(asset["id"])
         for kind in DISPLAY_DERIVATIVES:
-            derivative = by_asset_kind.get((asset["id"], kind), {"status": "pending"})
+            derivative = by_asset_kind.get((asset_id_str, kind), {"status": "pending"})
             url = None
             if derivative["status"] == "ready" and principal.permits("media:presign"):
                 if store is None:
@@ -334,22 +411,31 @@ def list_assets(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ):
-    query = _owned(db, "media_assets", principal)
-    for field, value in {
-        "media_type": media_type,
-        "device_id": device_id,
-        "status": status,
-    }.items():
-        if value is not None:
-            query = query.eq(field, str(value))
-    rows = (
-        query.order("captured_at", desc=True, nullsfirst=False)
-        .order("created_at", desc=True)
-        .order("id", desc=True)
-        .range(offset, offset + limit)
-        .execute()
-        .data
-    )
+    clauses = ["owner_id = %s"]
+    params: list = [str(principal.owner_id)]
+    if media_type is not None:
+        clauses.append("media_type = %s")
+        params.append(media_type)
+    if device_id is not None:
+        clauses.append("device_id = %s")
+        params.append(str(device_id))
+    if status is not None:
+        clauses.append("status = %s")
+        params.append(status)
+    params.extend([limit + 1, offset])
+    rows = [
+        dict(row)
+        for row in db.execute(
+            f"""
+            SELECT *
+            FROM media_assets
+            WHERE {' AND '.join(clauses)}
+            ORDER BY captured_at DESC NULLS LAST, created_at DESC, id DESC
+            LIMIT %s OFFSET %s
+            """,
+            params,
+        ).fetchall()
+    ]
     return {
         "assets": _with_derivatives(request, rows[:limit], principal, db),
         "next_offset": offset + limit if len(rows) > limit else None,
@@ -392,12 +478,15 @@ def get_asset_url(
     if kind == "original":
         key, filename = asset["storage_key"], asset["filename"]
     else:
-        row = _find(
-            _owned(db, "media_derivatives", principal, "storage_key")
-            .eq("asset_id", str(asset_id))
-            .eq("kind", kind)
-            .eq("status", "ready")
-        )
+        row = db.execute(
+            """
+            SELECT storage_key
+            FROM media_derivatives
+            WHERE owner_id = %s AND asset_id = %s AND kind = %s AND status = 'ready'
+            LIMIT 1
+            """,
+            (str(principal.owner_id), str(asset_id), kind),
+        ).fetchone()
         if row is None:
             raise HTTPException(404, "Media derivative is not ready")
         key, filename = row["storage_key"], DERIVATIVE_FILENAMES[kind]
@@ -409,46 +498,46 @@ def get_asset_url(
 
 @router.get("/tokens")
 def list_tokens(principal: Owner, db: CatalogDB):
-    rows = (
-        _owned(db, "media_api_tokens", principal, ",".join(TOKEN_FIELDS))
-        .order("created_at")
-        .execute()
-        .data
-    )
-    return {"tokens": rows}
+    columns = ", ".join(TOKEN_FIELDS)
+    rows = db.execute(
+        f"SELECT {columns} FROM media_api_tokens WHERE owner_id = %s ORDER BY created_at",
+        (str(principal.owner_id),),
+    ).fetchall()
+    return {"tokens": [dict(row) for row in rows]}
 
 
 @router.post("/tokens", status_code=201)
 def create_token(data: TokenCreate, principal: Owner, db: CatalogDB):
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
-    row = (
-        db.table("media_api_tokens")
-        .insert(
-            {
-                "owner_id": str(principal.owner_id),
-                "name": data.name,
-                "scopes": sorted(set(data.scopes)),
-                "token_hash": token_hash(token),
-            }
-        )
-        .execute()
-        .data[0]
-    )
+    columns = ", ".join(TOKEN_FIELDS)
+    row = db.execute(
+        f"""
+        INSERT INTO media_api_tokens (owner_id, name, scopes, token_hash)
+        VALUES (%s, %s, %s, %s)
+        RETURNING {columns}
+        """,
+        (
+            str(principal.owner_id),
+            data.name,
+            sorted(set(data.scopes)),
+            token_hash(token),
+        ),
+    ).fetchone()
     return {**{field: row[field] for field in TOKEN_FIELDS}, "token": token}
 
 
 @router.delete("/tokens", status_code=204)
 @router.delete("/tokens/{token_id}", status_code=204)
 def delete_token(token_id: UUID, principal: Owner, db: CatalogDB):
-    rows = (
-        db.table("media_api_tokens")
-        .delete()
-        .eq("owner_id", str(principal.owner_id))
-        .eq("id", str(token_id))
-        .execute()
-        .data
-    )
-    if not rows:
+    row = db.execute(
+        """
+        DELETE FROM media_api_tokens
+        WHERE owner_id = %s AND id = %s
+        RETURNING id
+        """,
+        (str(principal.owner_id), str(token_id)),
+    ).fetchone()
+    if row is None:
         raise HTTPException(404, "Media token not found")
 
 
@@ -456,10 +545,557 @@ def delete_token(token_id: UUID, principal: Owner, db: CatalogDB):
 def list_jobs(
     principal: Owner, db: CatalogDB, limit: Annotated[int, Query(ge=1, le=100)] = 50
 ):
+    rows = db.execute(
+        """
+        SELECT *
+        FROM media_jobs
+        WHERE owner_id = %s
+        ORDER BY created_at DESC
+        LIMIT %s
+        """,
+        (str(principal.owner_id), limit),
+    ).fetchall()
+    return {"jobs": [dict(row) for row in rows]}
+
+
+def _embedding_provider(request: Request) -> EmbeddingProvider:
+    return (
+        getattr(request.app.state, "media_embedding_provider", None)
+        or EmbeddingProvider.from_env()
+    )
+
+
+def _translation_provider(request: Request) -> TranslationProvider:
+    return (
+        getattr(request.app.state, "media_translation_provider", None)
+        or TranslationProvider.from_env()
+    )
+
+
+def _utterances(db, principal: Principal, asset_id: UUID) -> list[dict]:
+    rows = db.execute(
+        """
+        SELECT *
+        FROM media_utterances
+        WHERE owner_id = %s AND asset_id = %s
+        ORDER BY start_ms
+        """,
+        (str(principal.owner_id), str(asset_id)),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def _attach_speakers(
+    db, principal: Principal, utterances: list[dict]
+) -> list[dict]:
+    """Resolve ``speaker_id`` to a real speaker name, falling back to the
+    diarization label, and store the result on each utterance's ``speaker``."""
+    speaker_ids = [str(u["speaker_id"]) for u in utterances if u.get("speaker_id")]
+    names: dict[str, str] = {}
+    if speaker_ids:
+        rows = db.execute(
+            """
+            SELECT id, name
+            FROM media_speakers
+            WHERE owner_id = %s AND id = ANY(%s::uuid[])
+            """,
+            (str(principal.owner_id), list(set(speaker_ids))),
+        ).fetchall()
+        names = {str(row["id"]): row["name"] for row in rows}
+    for utterance in utterances:
+        speaker_id = utterance.get("speaker_id")
+        resolved = names.get(str(speaker_id)) if speaker_id else None
+        utterance["speaker"] = (
+            resolved or utterance.get("diarization_label") or utterance.get("speaker")
+        )
+    return utterances
+
+
+def _speech(rows: list[dict], include_background: bool) -> list[dict]:
+    if include_background:
+        return rows
+    return [row for row in rows if not (row.get("is_background") or row.get("background"))]
+
+
+def _source_language(utterances: list[dict]) -> str:
+    for utterance in utterances:
+        language = utterance.get("language")
+        if language:
+            return language
+    return "en"
+
+
+def _cues_from_utterances(utterances: list[dict]) -> list[dict]:
+    cues = []
+    for utterance in utterances:
+        cue = {
+            "start_ms": utterance["start_ms"],
+            "end_ms": utterance["end_ms"],
+            "text": utterance["text"],
+        }
+        speaker = utterance.get("speaker") or utterance.get("diarization_label")
+        if speaker:
+            cue["speaker"] = speaker
+        cues.append(cue)
+    return cues
+
+
+def _caption_track(
+    db,
+    principal: Principal,
+    *,
+    asset_id: UUID | None,
+    edit_id: UUID | None,
+    language: str,
+    format: str,
+    include_background: bool,
+) -> dict | None:
+    clauses = [
+        "owner_id = %s",
+        "language = %s",
+        "format = %s",
+        "include_background = %s",
+    ]
+    params: list = [str(principal.owner_id), language, format, include_background]
+    if asset_id is not None:
+        clauses.append("asset_id = %s")
+        params.append(str(asset_id))
+    if edit_id is not None:
+        clauses.append("edit_id = %s")
+        params.append(str(edit_id))
+    row = db.execute(
+        f"SELECT * FROM media_caption_tracks WHERE {' AND '.join(clauses)} LIMIT 1",
+        params,
+    ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def _translated_cues(
+    request: Request, provider: TranslationProvider, cues: list[dict], language: str
+) -> list[dict]:
+    try:
+        return provider.translate_cues(cues, language)
+    except ProviderNotConfiguredError:
+        raise HTTPException(503, "Translation provider is not configured") from None
+
+
+def _attach_moment_proxy_urls(
+    request: Request, principal: Principal, db, results: list[dict]
+) -> list[dict]:
+    if not results:
+        return results
+    asset_ids = list({str(row["asset_id"]) for row in results if row.get("asset_id")})
+    by_asset: dict[str, str] = {}
+    if asset_ids:
+        derivatives = db.execute(
+            """
+            SELECT asset_id, status, storage_key
+            FROM media_derivatives
+            WHERE owner_id = %s
+              AND asset_id = ANY(%s::uuid[])
+              AND kind = 'proxy'
+              AND status = 'ready'
+            """,
+            (str(principal.owner_id), asset_ids),
+        ).fetchall()
+        by_asset = {str(row["asset_id"]): row["storage_key"] for row in derivatives}
+    sign = principal.permits("media:presign")
+    store = None
+    for row in results:
+        asset_id = row.get("asset_id")
+        key = by_asset.get(str(asset_id)) if asset_id else None
+        url = None
+        if sign and key:
+            if store is None:
+                store = _store(request)
+            url = store.presign_get(key, expires_in=GET_TTL)
+        row["proxy_url"] = url
+    return results
+
+
+@router.get("/search")
+def search_media(
+    request: Request,
+    principal: CatalogReader,
+    db: CatalogDB,
+    q: Annotated[str, Query(min_length=1, max_length=500)],
+    source_kind: Literal["transcript", "visual", "annotation"] | None = None,
+    asset_id: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+):
+    provider = _embedding_provider(request)
+    vector = provider.embed(q) if provider is not None else None
+    results = [
+        dict(row)
+        for row in db.execute(
+            """
+            SELECT * FROM public.search_media_moments(
+                %s::uuid, %s, %s::vector, %s, %s::uuid, %s
+            )
+            """,
+            (
+                str(principal.owner_id),
+                q,
+                _vector_literal(vector),
+                source_kind,
+                str(asset_id) if asset_id else None,
+                limit,
+            ),
+        ).fetchall()
+    ]
     return {
-        "jobs": _owned(db, "media_jobs", principal)
-        .order("created_at", desc=True)
-        .limit(limit)
-        .execute()
-        .data
+        "query": q,
+        "mode": "hybrid" if vector is not None else "keyword",
+        "results": _attach_moment_proxy_urls(request, principal, db, results),
+    }
+
+
+@router.get("/assets/{asset_id}/transcript")
+def get_asset_transcript(
+    asset_id: UUID,
+    principal: CatalogReader,
+    db: CatalogDB,
+    include_background: bool = False,
+):
+    _asset(db, principal, asset_id)
+    utterances = _attach_speakers(db, principal, _utterances(db, principal, asset_id))
+    utterances = _speech(utterances, include_background)
+    return {"asset_id": str(asset_id), "utterances": utterances}
+
+
+@router.get("/assets/{asset_id}/captions")
+def get_asset_captions(
+    request: Request,
+    asset_id: UUID,
+    principal: CatalogReader,
+    db: CatalogDB,
+    language: str | None = None,
+    format: Literal["vtt", "srt"] = "vtt",
+    include_background: bool = False,
+):
+    _asset(db, principal, asset_id)
+    utterances = _attach_speakers(db, principal, _utterances(db, principal, asset_id))
+    utterances = _speech(utterances, include_background)
+    source_language = _source_language(utterances)
+    resolved_language = language or source_language
+
+    cached = _caption_track(
+        db,
+        principal,
+        asset_id=asset_id,
+        edit_id=None,
+        language=resolved_language,
+        format=format,
+        include_background=include_background,
+    )
+    if cached is not None:
+        return {
+            "asset_id": str(asset_id),
+            "language": resolved_language,
+            "format": format,
+            "content": cached["content"],
+        }
+
+    cues = _cues_from_utterances(utterances)
+    if resolved_language != source_language:
+        cues = _translated_cues(request, _translation_provider(request), cues, resolved_language)
+    content = format_vtt(cues) if format == "vtt" else format_srt(cues)
+    db.execute(
+        """
+        INSERT INTO media_caption_tracks (
+            owner_id, asset_id, edit_id, language, format, include_background, content
+        )
+        VALUES (%s, %s, NULL, %s, %s, %s, %s)
+        """,
+        (
+            str(principal.owner_id),
+            str(asset_id),
+            resolved_language,
+            format,
+            include_background,
+            content,
+        ),
+    )
+    return {
+        "asset_id": str(asset_id),
+        "language": resolved_language,
+        "format": format,
+        "content": content,
+    }
+
+
+@router.get("/speakers")
+def list_speakers(principal: CatalogReader, db: CatalogDB):
+    rows = db.execute(
+        """
+        SELECT id, name, is_recurring, created_at
+        FROM media_speakers
+        WHERE owner_id = %s
+        ORDER BY name
+        """,
+        (str(principal.owner_id),),
+    ).fetchall()
+    return {"speakers": [dict(row) for row in rows]}
+
+
+@router.post("/speakers", status_code=201)
+def create_speaker(data: SpeakerCreate, principal: AnnotationWriter, db: CatalogDB):
+    row = db.execute(
+        """
+        INSERT INTO media_speakers (owner_id, name, is_recurring)
+        VALUES (%s, %s, %s)
+        RETURNING *
+        """,
+        (str(principal.owner_id), data.name, data.is_recurring),
+    ).fetchone()
+    return dict(row)
+
+
+@router.patch("/speakers/{speaker_id}")
+def update_speaker(
+    speaker_id: UUID, data: SpeakerUpdate, principal: AnnotationWriter, db: CatalogDB
+):
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(422, "At least one speaker field is required")
+    assignments = SQL(", ").join(
+        SQL("{} = %s").format(Identifier(column)) for column in changes
+    )
+    query = SQL(
+        "UPDATE media_speakers SET {} WHERE owner_id = %s AND id = %s RETURNING *"
+    ).format(assignments)
+    row = db.execute(
+        query,
+        (*changes.values(), str(principal.owner_id), str(speaker_id)),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Speaker not found")
+    return dict(row)
+
+
+@router.delete("/speakers/{speaker_id}", status_code=204)
+def delete_speaker(speaker_id: UUID, principal: AnnotationWriter, db: CatalogDB):
+    row = db.execute(
+        "DELETE FROM media_speakers WHERE owner_id = %s AND id = %s RETURNING id",
+        (str(principal.owner_id), str(speaker_id)),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Speaker not found")
+
+
+@router.patch("/utterances/{utterance_id}")
+def update_utterance(
+    utterance_id: UUID, data: UtteranceUpdate, principal: AnnotationWriter, db: CatalogDB
+):
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(422, "At least one utterance field is required")
+    speaker_id = changes.get("speaker_id")
+    if speaker_id is not None:
+        speaker = db.execute(
+            "SELECT id FROM media_speakers WHERE owner_id = %s AND id = %s LIMIT 1",
+            (str(principal.owner_id), str(speaker_id)),
+        ).fetchone()
+        if speaker is None:
+            raise HTTPException(404, "Speaker not found")
+        changes["speaker_id"] = str(speaker_id)
+    assignments = SQL(", ").join(
+        SQL("{} = %s").format(Identifier(column)) for column in changes
+    )
+    query = SQL(
+        "UPDATE media_utterances SET {} WHERE owner_id = %s AND id = %s RETURNING *"
+    ).format(assignments)
+    row = db.execute(
+        query,
+        (*changes.values(), str(principal.owner_id), str(utterance_id)),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Utterance not found")
+    utterance = dict(row)
+    db.execute(
+        "DELETE FROM media_caption_tracks WHERE owner_id = %s AND asset_id = %s",
+        (str(principal.owner_id), str(utterance["asset_id"])),
+    )
+    return utterance
+
+
+@router.post("/edits", status_code=201)
+def create_edit(data: EditCreate, principal: EditWriter, db: CatalogDB):
+    for clip in data.clips:
+        _asset(db, principal, clip.asset_id)
+    instructions = {
+        "clips": [
+            {
+                "asset_id": str(clip.asset_id),
+                "start_ms": clip.start_ms,
+                "end_ms": clip.end_ms,
+            }
+            for clip in data.clips
+        ],
+        "captions": data.captions.model_dump(),
+        "quality": data.quality,
+    }
+    edit = dict(
+        db.execute(
+            """
+            INSERT INTO media_edits (owner_id, title, status, instructions)
+            VALUES (%s, %s, 'queued', %s)
+            RETURNING *
+            """,
+            (str(principal.owner_id), data.title, Jsonb(instructions)),
+        ).fetchone()
+    )
+    db.execute(
+        """
+        INSERT INTO media_jobs (owner_id, edit_id, job_type, payload)
+        VALUES (%s, %s, 'render_edit', %s)
+        """,
+        (str(principal.owner_id), str(edit["id"]), Jsonb({"quality": data.quality})),
+    )
+    return edit
+
+
+@router.get("/edits")
+def list_edits(
+    principal: CatalogReader,
+    db: CatalogDB,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+):
+    rows = [
+        dict(row)
+        for row in db.execute(
+            """
+            SELECT *
+            FROM media_edits
+            WHERE owner_id = %s
+            ORDER BY created_at DESC, id DESC
+            LIMIT %s OFFSET %s
+            """,
+            (str(principal.owner_id), limit + 1, offset),
+        ).fetchall()
+    ]
+    return {
+        "edits": rows[:limit],
+        "next_offset": offset + limit if len(rows) > limit else None,
+    }
+
+
+@router.get("/edits/{edit_id}")
+def get_edit(
+    request: Request, edit_id: UUID, principal: CatalogReader, db: CatalogDB
+):
+    row = db.execute(
+        "SELECT * FROM media_edits WHERE owner_id = %s AND id = %s LIMIT 1",
+        (str(principal.owner_id), str(edit_id)),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Media edit not found")
+    edit = dict(row)
+    output_url = None
+    if edit.get("status") == "ready" and principal.permits("media:presign"):
+        key = edit.get("output_storage_key")
+        if key:
+            output_url = _store(request).presign_get(key, expires_in=GET_TTL)
+    return {**edit, "output_url": output_url}
+
+
+@router.get("/edits/{edit_id}/url")
+def get_edit_url(
+    request: Request,
+    edit_id: UUID,
+    principal: UrlSigner,
+    db: CatalogDB,
+    download: Annotated[int, Query(ge=0, le=1)] = 0,
+):
+    row = db.execute(
+        "SELECT * FROM media_edits WHERE owner_id = %s AND id = %s LIMIT 1",
+        (str(principal.owner_id), str(edit_id)),
+    ).fetchone()
+    edit = dict(row) if row is not None else None
+    key = edit.get("output_storage_key") if edit else None
+    if edit is None or edit.get("status") != "ready" or not key:
+        raise HTTPException(404, "Media edit is not ready")
+    quality = ((edit.get("instructions") or {}).get("quality")) or "proxy"
+    filename = "render_720p.mp4" if quality == "proxy" else "render_original.mp4"
+    url = _store(request).presign_get(
+        key, expires_in=GET_TTL, filename=filename if download else None
+    )
+    return {"url": url, "expires_in": GET_TTL}
+
+
+@router.get("/edits/{edit_id}/captions")
+def get_edit_captions(
+    request: Request,
+    edit_id: UUID,
+    principal: CatalogReader,
+    db: CatalogDB,
+    language: str | None = None,
+    format: Literal["vtt", "srt"] = "vtt",
+    include_background: bool = False,
+):
+    row = db.execute(
+        "SELECT * FROM media_edits WHERE owner_id = %s AND id = %s LIMIT 1",
+        (str(principal.owner_id), str(edit_id)),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Media edit not found")
+    edit = dict(row)
+
+    clips = (edit.get("instructions") or {}).get("clips", [])
+    utterances_by_asset: dict[str, list[dict]] = {}
+    all_utterances: list[dict] = []
+    for clip in clips:
+        asset_id = clip["asset_id"]
+        utterances = _utterances(db, principal, UUID(asset_id))
+        utterances_by_asset[asset_id] = utterances
+        all_utterances.extend(utterances)
+    _attach_speakers(db, principal, all_utterances)
+    source_language = _source_language(all_utterances)
+    resolved_language = language or source_language
+
+    cached = _caption_track(
+        db,
+        principal,
+        asset_id=None,
+        edit_id=edit_id,
+        language=resolved_language,
+        format=format,
+        include_background=include_background,
+    )
+    if cached is not None:
+        return {
+            "edit_id": str(edit_id),
+            "language": resolved_language,
+            "format": format,
+            "content": cached["content"],
+        }
+
+    cues = rebase_utterances_for_clips(
+        clips, utterances_by_asset, exclude_background=(not include_background)
+    )
+    if resolved_language != source_language:
+        cues = _translated_cues(request, _translation_provider(request), cues, resolved_language)
+    content = format_vtt(cues) if format == "vtt" else format_srt(cues)
+    db.execute(
+        """
+        INSERT INTO media_caption_tracks (
+            owner_id, asset_id, edit_id, language, format, include_background, content
+        )
+        VALUES (%s, NULL, %s, %s, %s, %s, %s)
+        """,
+        (
+            str(principal.owner_id),
+            str(edit_id),
+            resolved_language,
+            format,
+            include_background,
+            content,
+        ),
+    )
+    return {
+        "edit_id": str(edit_id),
+        "language": resolved_language,
+        "format": format,
+        "content": content,
     }

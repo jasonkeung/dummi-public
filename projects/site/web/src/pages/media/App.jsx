@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Images, Library, Settings2 } from 'lucide-react';
-import { Toaster, toast } from 'sonner';
+import { Clapperboard, Images, Library, Settings2 } from 'lucide-react';
+import { Toaster, toast } from '@dummi/design-system/toast';
 import { Card, CardContent } from '@dummi/design-system/card';
 import { useSupabase } from '@/contexts/SupabaseContext';
-import '@dummi/design-system/tokens.css';
 import { mediaRequest } from './api';
 import CameraBanner from './CameraBanner';
+import EditsView from './EditsView';
 import LibraryTimeline from './LibraryTimeline';
 import MediaSettings from './MediaSettings';
-import { Button } from './controls';
+import { Button } from '@dummi/design-system/button';
 
 const heading = 'font-(family-name:--font-display) font-semibold tracking-tight uppercase';
 
@@ -46,7 +46,7 @@ function SignedOut({ signIn }) {
 }
 
 function SignedIn({ token, bridge, signOut }) {
-  const [settings, setSettings] = useState(false);
+  const [view, setView] = useState('library');
   const [access, setAccess] = useState(null);
   const [retry, setRetry] = useState(0);
 
@@ -72,7 +72,6 @@ function SignedIn({ token, bridge, signOut }) {
         {access.error !== 403 && <Button variant="outline" onClick={() => { setAccess(null); setRetry((value) => value + 1); }}>Try again</Button>}
         <Button variant="ghost" onClick={signOut}>Sign out</Button>
       </div>}
-      <Toaster position="bottom-center" />
     </main>
   );
 
@@ -81,14 +80,17 @@ function SignedIn({ token, bridge, signOut }) {
       <a href="#media-main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-card focus:p-3">Skip to content</a>
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-8">
-          <Button variant="ghost" onClick={() => setSettings(false)} className={`${heading} gap-2 px-2 text-2xl`}>
+          <Button variant="ghost" onClick={() => setView('library')} className={`${heading} gap-2 px-2 text-2xl`}>
             <Images aria-hidden="true" className="size-5 text-(--accent-primary-hover)" /> Media
           </Button>
           <nav aria-label="Media" className="flex gap-1">
-            <Button variant={settings ? 'ghost' : 'secondary'} aria-current={!settings ? 'page' : undefined} onClick={() => setSettings(false)}>
+            <Button variant={view === 'library' ? 'secondary' : 'ghost'} aria-current={view === 'library' ? 'page' : undefined} onClick={() => setView('library')}>
               <Library aria-hidden="true" /> Library
             </Button>
-            <Button variant={settings ? 'secondary' : 'ghost'} aria-current={settings ? 'page' : undefined} onClick={() => setSettings(true)}>
+            <Button variant={view === 'edits' ? 'secondary' : 'ghost'} aria-current={view === 'edits' ? 'page' : undefined} onClick={() => setView('edits')}>
+              <Clapperboard aria-hidden="true" /> Edits
+            </Button>
+            <Button variant={view === 'settings' ? 'secondary' : 'ghost'} aria-current={view === 'settings' ? 'page' : undefined} onClick={() => setView('settings')}>
               <Settings2 aria-hidden="true" /> Settings
             </Button>
           </nav>
@@ -96,13 +98,14 @@ function SignedIn({ token, bridge, signOut }) {
       </header>
       <main id="media-main" tabIndex={-1} className="mx-auto max-w-7xl px-4 pb-16 sm:px-8">
         {bridge && <CameraBanner bridge={bridge} />}
-        {settings ? (
+        {view === 'settings' ? (
           <MediaSettings token={token} bridge={bridge} devices={access.devices} signOut={signOut}
             updateDevice={(device) => setAccess((previous) => previous?.devices
               ? { devices: previous.devices.map((entry) => entry.id === device.id ? device : entry) } : previous)} />
+        ) : view === 'edits' ? (
+          <EditsView token={token} />
         ) : <LibraryTimeline token={token} devices={access.devices} />}
       </main>
-      <Toaster position="bottom-center" />
     </>
   );
 }
@@ -110,6 +113,7 @@ function SignedIn({ token, bridge, signOut }) {
 export default function MediaApp({ returnPath = '/' }) {
   const { supabase, auth } = useSupabase();
   const [session, setSession] = useState(undefined);
+  const [container, setContainer] = useState(null);
   const bridge = window.dummiMacBridge;
 
   useEffect(() => {
@@ -142,9 +146,10 @@ export default function MediaApp({ returnPath = '/' }) {
   }
 
   return (
-    <div id="media-app" className="jk-design min-h-dvh bg-background text-foreground">
+    <div ref={setContainer} id="media-app" className="jk-design min-h-dvh bg-background text-foreground">
       <meta name="description" content="Media is your private library for photos and videos." />
       <meta name="application-name" content="Media" />
+      {container && <Toaster container={container} side="bottom" align="center" />}
       {session === undefined ? <main className="grid min-h-dvh place-items-center"><p role="status">Opening your library…</p></main>
         : session?.access_token ? <SignedIn key={session.user?.id} token={session.access_token} bridge={bridge} signOut={signOut} />
           : <SignedOut signIn={signIn} />}

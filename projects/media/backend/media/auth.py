@@ -4,10 +4,12 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from gotrue.errors import AuthApiError
-from supabase import Client
+from psycopg import Connection
+
+from db import get_db
+from supabase_auth import AuthVerificationError, verify_supabase_token
 
 from .config import configured_owner_id
 
@@ -27,14 +29,7 @@ class Principal:
         return self.scopes is None or scope in self.scopes
 
 
-def get_db(request: Request) -> Client:
-    db = request.app.state.media_supabase
-    if db is None:
-        raise HTTPException(503, "Media storage is not configured")
-    return db
-
-
-CatalogDB = Annotated[Client, Depends(get_db)]
+CatalogDB = Annotated[Connection, Depends(get_db)]
 BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
 
 
@@ -57,26 +52,21 @@ def authenticate(credentials: BearerCredentials, db: CatalogDB) -> Principal:
     if token.startswith(TOKEN_PREFIX):
         if not re.fullmatch(r"dm_[a-zA-Z0-9_-]{43}", token):
             raise unauthorized()
-        rows = (
-            db.table("media_api_tokens")
-            .select("owner_id,scopes")
-            .eq("token_hash", token_hash(token))
-            .limit(1)
-            .execute()
-            .data
-        )
-        if not rows:
+        row = db.execute(
+            "SELECT owner_id, scopes FROM media_api_tokens WHERE token_hash = %s LIMIT 1",
+            (token_hash(token),),
+        ).fetchone()
+        if row is None:
             raise unauthorized()
-        return Principal(UUID(rows[0]["owner_id"]), frozenset(rows[0]["scopes"]))
+        owner_id = row["owner_id"]
+        if not isinstance(owner_id, UUID):
+            owner_id = UUID(str(owner_id))
+        return Principal(owner_id, frozenset(row["scopes"]))
 
     try:
-        response = db.auth.get_user(token)
-    except AuthApiError:
+        owner_id = verify_supabase_token(token)
+    except AuthVerificationError:
         raise unauthorized() from None
-    if response is None or response.user is None:
-        raise unauthorized()
-    user = response.user
-    owner_id = UUID(user.id)
     if owner_id != configured_owner_id():
         raise HTTPException(403, "Forbidden")
     return Principal(owner_id)

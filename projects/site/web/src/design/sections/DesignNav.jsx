@@ -1,6 +1,6 @@
 import { Moon, Sparkles, Sprout, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
+import { SegmentedControl, SegmentedControlItem } from '@dummi/design-system/segmented-control';
 
 export const DESIGN_THEMES = [
   { value: 'light', label: 'Light', Icon: Sun },
@@ -28,13 +28,13 @@ export function DesignNav({ theme, onThemeChange }) {
           aria-label="Gallery theme"
           value={theme}
           onValueChange={onThemeChange}
-          className="flex min-w-0 justify-self-end gap-0.5 rounded-xl border border-border bg-muted p-0.5"
+          className="min-w-0 justify-self-end gap-0.5 rounded-xl border border-border p-0.5"
         >
           {DESIGN_THEMES.map(({ value, label, Icon }) => (
             <SegmentedControlItem
               key={value}
               value={value}
-              className="flex min-h-10 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-bold text-muted-foreground data-checked:bg-card data-checked:text-foreground data-checked:shadow-xs sm:px-2.5"
+              className="gap-1.5 rounded-lg px-2 font-bold data-checked:bg-card sm:px-2.5"
             >
               <Icon size={15} aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">{label}</span>

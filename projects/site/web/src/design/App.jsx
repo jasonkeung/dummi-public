@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { registerGalleryAgent } from './gallery-agent';
-import '@dummi/design-system/tokens.css';
 import './gallery.css';
 import { DesignNav, DESIGN_THEMES } from './sections/DesignNav';
 import { Hero } from './sections/Hero';

@@ -1,13 +1,18 @@
-import { useEffect, useId, useState } from 'react';
-import { Camera, Check, KeyRound, LogOut } from 'lucide-react';
-import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox';
-import { Field, FieldLabel } from '@ui-sdk/react/field';
-import { Switch, SwitchThumb } from '@ui-sdk/react/switch';
-import { toast } from 'sonner';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Camera, KeyRound, LogOut } from 'lucide-react';
+import { Checkbox } from '@dummi/design-system/checkbox';
+import { Field, FieldLabel } from '@dummi/design-system/field';
+import { Switch } from '@dummi/design-system/switch';
+import { toast } from '@dummi/design-system/toast';
 import { Card } from '@dummi/design-system/card';
-import { Button, Input } from './controls';
+import { Button } from '@dummi/design-system/button';
+import { Input } from '@dummi/design-system/input';
 import { mediaRequest } from './api';
-import MediaDialog, { MediaDialogClose, MediaDialogDescription, MediaDialogTitle } from './MediaDialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@dummi/design-system/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
+} from '@dummi/design-system/alert-dialog';
 
 const card = 'gap-0 p-5';
 const scopes = [
@@ -17,12 +22,12 @@ const scopes = [
 ];
 
 function CameraSettings({ token, device, updateDevice }) {
-  const [saving, setSaving] = useState(false);
+  const [pending, setPending] = useState(null);
   const nameId = useId();
   const settingId = useId();
 
   async function change(checked) {
-    setSaving(true);
+    setPending(checked);
     try {
       const updated = await mediaRequest(token, `/devices/${encodeURIComponent(device.id)}`, {
         method: 'PATCH', body: { auto_clear_verified: checked },
@@ -31,7 +36,7 @@ function CameraSettings({ token, device, updateDevice }) {
     } catch {
       toast.error(`Could not save settings for ${device.name}.`);
     } finally {
-      setSaving(false);
+      setPending(null);
     }
   }
 
@@ -42,10 +47,8 @@ function CameraSettings({ token, device, updateDevice }) {
           <span id={nameId} className="block font-semibold">{device.name}</span>
           <span id={settingId} className="block text-sm text-muted-foreground">Automatically free space on camera after items are safely backed up</span>
         </span>
-        <Switch checked={device.auto_clear_verified} disabled={saving} onCheckedChange={change} aria-labelledby={`${settingId} ${nameId}`}
-          className="group mt-1 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-input bg-muted px-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 data-checked:border-primary data-checked:bg-primary">
-          <SwitchThumb className="size-4 rounded-full bg-muted-foreground motion-safe:transition-transform group-data-checked:translate-x-5 group-data-checked:bg-primary-foreground rtl:group-data-checked:-translate-x-5" />
-        </Switch>
+        <Switch checked={pending ?? device.auto_clear_verified} disabled={pending !== null} onCheckedChange={change}
+          aria-labelledby={`${settingId} ${nameId}`} className="mt-1" />
       </label>
     </li>
   );
@@ -59,7 +62,19 @@ function TokenSettings({ token }) {
   const [selected, setSelected] = useState(['ingest:write']);
   const [secret, setSecret] = useState(null);
   const [revoke, setRevoke] = useState(null);
+  const [revokeError, setRevokeError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const nameInputRef = useRef(null);
+  const revokeButtonsRef = useRef(new Map());
+  const pendingFocusIdRef = useRef(undefined);
+
+  useEffect(() => {
+    if (pendingFocusIdRef.current === undefined) return;
+    const targetId = pendingFocusIdRef.current;
+    pendingFocusIdRef.current = undefined;
+    const target = targetId ? revokeButtonsRef.current.get(targetId) : nameInputRef.current;
+    target?.focus();
+  }, [tokens]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,13 +108,17 @@ function TokenSettings({ token }) {
   }
 
   async function remove() {
+    setRevokeError(false);
     setBusy(true);
     try {
       await mediaRequest(token, `/tokens/${encodeURIComponent(revoke.id)}`, { method: 'DELETE' });
-      setTokens((previous) => previous.filter(({ id }) => id !== revoke.id));
+      const index = tokens.findIndex(({ id }) => id === revoke.id);
+      const remaining = tokens.filter(({ id }) => id !== revoke.id);
+      pendingFocusIdRef.current = remaining[Math.min(index, remaining.length - 1)]?.id ?? null;
+      setTokens(remaining);
       setRevoke(null);
     } catch {
-      toast.error('Could not revoke the token. Try again.');
+      setRevokeError(true);
     } finally {
       setBusy(false);
     }
@@ -129,21 +148,27 @@ function TokenSettings({ token }) {
                 <p className="break-words font-medium">{entry.name}</p>
                 <p className="text-sm text-muted-foreground">{entry.scopes.map((value) => scopes.find(([scope]) => scope === value)?.[1]).filter(Boolean).join(' · ')}</p>
               </div>
-              <Button variant="ghost" size="sm" aria-label={`Revoke ${entry.name}`} onClick={() => setRevoke(entry)}>Revoke</Button>
+              <Button
+                ref={(node) => {
+                  if (node) revokeButtonsRef.current.set(entry.id, node);
+                  else revokeButtonsRef.current.delete(entry.id);
+                }}
+                variant="ghost"
+                size="sm"
+                aria-label={`Revoke ${entry.name}`}
+                onClick={() => { setRevokeError(false); setRevoke(entry); }}
+              >Revoke</Button>
             </li>)}
           </ul> : <p className="mt-4 text-sm text-muted-foreground">No connections yet.</p>}
           <form onSubmit={create} className="mt-4 grid gap-3 border-t border-border pt-4">
             <Field name="connectionName" className="grid gap-1">
               <FieldLabel className="text-sm font-medium">Connection name</FieldLabel>
-              <Input required value={name} maxLength={100} onValueChange={setName} placeholder="My Mac" />
+              <Input ref={nameInputRef} required value={name} maxLength={100} onValueChange={setName} placeholder="My Mac" />
             </Field>
             <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
               <legend className="mb-1 font-medium">Allow this connection to</legend>
               {scopes.map(([scope, label]) => <label key={scope} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5">
-                <Checkbox checked={selected.includes(scope)} onCheckedChange={() => choose(scope)}
-                  className="grid size-5 shrink-0 cursor-pointer place-items-center rounded border border-input bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground">
-                  <CheckboxIndicator><Check size={15} aria-hidden="true" /></CheckboxIndicator>
-                </Checkbox>
+                <Checkbox checked={selected.includes(scope)} onCheckedChange={() => choose(scope)} />
                 {label}
               </label>)}
             </fieldset>
@@ -151,23 +176,32 @@ function TokenSettings({ token }) {
           </form>
         </>
       )}
-      {secret && <MediaDialog onClose={() => setSecret(null)}>
-        <MediaDialogTitle className="text-xl font-semibold">Your new connection token</MediaDialogTitle>
-        <MediaDialogDescription className="my-3 text-sm text-muted-foreground">Copy it now and store it somewhere safe. It will not be shown again.</MediaDialogDescription>
-        <Input aria-label="New token" readOnly value={secret} autoComplete="off" spellCheck={false} />
-        <div className="mt-4 flex justify-end gap-2">
-          <MediaDialogClose variant="outline">Done</MediaDialogClose>
-          <Button onClick={copy}>Copy token</Button>
-        </div>
-      </MediaDialog>}
-      {revoke && <MediaDialog onClose={() => setRevoke(null)} dismissible={!busy} initialFocus="#media-cancel-revoke">
-        <MediaDialogTitle className="text-xl font-semibold">Revoke {revoke.name}?</MediaDialogTitle>
-        <MediaDialogDescription className="my-3 text-sm text-muted-foreground">This connection will lose access to Media.</MediaDialogDescription>
-        <div className="mt-4 flex justify-end gap-2">
-          <MediaDialogClose id="media-cancel-revoke" variant="outline" disabled={busy}>Cancel</MediaDialogClose>
-          <Button variant="destructive" disabled={busy} onClick={remove}>Revoke token</Button>
-        </div>
-      </MediaDialog>}
+      {secret && (
+        <Dialog defaultOpen container={document.getElementById('media-app')} closeOnOutsidePress={false} onOpenChange={(open) => { if (!open) setSecret(null); }}>
+          <DialogContent showCloseButton={false}>
+            <DialogTitle>Your new connection token</DialogTitle>
+            <DialogDescription>Copy it now and store it somewhere safe. It will not be shown again.</DialogDescription>
+            <Input aria-label="New token" readOnly value={secret} autoComplete="off" spellCheck={false} />
+            <DialogFooter>
+              <DialogClose>Done</DialogClose>
+              <Button onClick={copy}>Copy token</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+      {revoke && (
+        <AlertDialog defaultOpen container={document.getElementById('media-app')} dismissible={!busy} onOpenChange={(open) => { if (!open) setRevoke(null); }}>
+          <AlertDialogContent initialFocus="#media-cancel-revoke">
+            <AlertDialogTitle>Revoke {revoke.name}?</AlertDialogTitle>
+            <AlertDialogDescription>This connection will lose access to Media.</AlertDialogDescription>
+            {revokeError && <p role="alert" className="text-sm text-destructive">Could not revoke the token. Try again.</p>}
+            <AlertDialogFooter>
+              <AlertDialogCancel id="media-cancel-revoke" disabled={busy}>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" disabled={busy} onClick={remove}>Revoke token</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </Card>
   );
 }

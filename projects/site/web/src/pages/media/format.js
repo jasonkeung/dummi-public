@@ -19,6 +19,11 @@ export function duration(seconds) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
 }
 
+export function formatTimestamp(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  return duration(ms / 1000);
+}
+
 export function mediaGroups(assets) {
   const groups = new Map();
   for (const asset of assets) {

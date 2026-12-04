@@ -25,6 +25,14 @@ def derivative_key(asset_id: UUID, kind: str) -> str:
     return f"derivatives/{asset_id}/{DERIVATIVE_FILENAMES[kind]}"
 
 
+def edit_output_key(edit_id: UUID, quality: str = "proxy") -> str:
+    if quality == "proxy":
+        return f"edits/{edit_id}/render_720p.mp4"
+    if quality == "original":
+        return f"edits/{edit_id}/render_original.mp4"
+    raise ValueError(f"Unsupported edit render quality: {quality}")
+
+
 def normalized_etag(etag: str) -> str:
     return etag.removeprefix('"').removesuffix('"')
 

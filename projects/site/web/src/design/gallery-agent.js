@@ -1,4 +1,4 @@
-import { createAgent, registerTools } from '@ui-sdk/react/agent';
+import { createAgent, registerTools } from '@dummi/design-system/agent';
 
 let agent;
 

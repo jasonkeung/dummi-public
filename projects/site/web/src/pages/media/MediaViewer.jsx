@@ -1,16 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Film, Images, X } from 'lucide-react';
-import { Button } from './controls';
+import { Button } from '@dummi/design-system/button';
 import { assetPath, mediaRequest, presignedUrl } from './api';
 import { captureDay, displayDate, readableMetadata } from './format';
-import MediaDialog, { MediaDialogClose, MediaDialogTitle } from './MediaDialog';
+import { useCaptions } from './captions';
+import CaptionsBar from './CaptionsBar';
+import TranscriptPanel from './TranscriptPanel';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@dummi/design-system/dialog';
 
-function AssetPreview({ token, asset, video }) {
+function AssetPreview({ token, asset, video, initialTimeMs }) {
   const [preview, setPreview] = useState(null);
   const [original, setOriginal] = useState(null);
   const [failed, setFailed] = useState(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState(false);
+  const [captionsOn, setCaptionsOn] = useState(false);
+  const videoRef = useRef(null);
+  const captions = useCaptions(token, `${assetPath(asset.id)}/captions`, video && captionsOn);
   const kind = video ? 'proxy' : 'thumbnail';
   const hasPreview = preview !== null;
   const derivative = preview?.derivatives?.[kind];
@@ -60,8 +66,12 @@ function AssetPreview({ token, asset, video }) {
     <>
       <div className="mt-4 overflow-hidden rounded-xl bg-(--surface-inverse)">
         {src && !loadFailed ? video ? (
-          <video key={src} src={src} controls playsInline preload="auto" aria-label={asset.filename}
-            onError={() => setFailed(src)} className="aspect-video max-h-[55dvh] w-full" />
+          <video key={src} ref={videoRef} src={src} controls playsInline preload="auto" aria-label={asset.filename}
+            onError={() => setFailed(src)}
+            onLoadedMetadata={(event) => { if (initialTimeMs != null) event.currentTarget.currentTime = initialTimeMs / 1000; }}
+            className="aspect-video max-h-[55dvh] w-full">
+            {captions.trackUrl && <track kind="subtitles" src={captions.trackUrl} srcLang={captions.trackLang} label={captions.trackLang} default />}
+          </video>
         ) : (
           <img src={src} alt={asset.filename} referrerPolicy="no-referrer" onError={() => setFailed(src)} className="aspect-video max-h-[55dvh] w-full object-contain" />
         ) : (
@@ -71,6 +81,12 @@ function AssetPreview({ token, asset, video }) {
           </div>
         )}
       </div>
+      {video && (
+        <CaptionsBar enabled={captionsOn} onToggle={() => setCaptionsOn((value) => !value)}
+          language={captions.language} onLanguageChange={captions.setLanguage}
+          status={captions.status} error={captions.error} />
+      )}
+      {video && <TranscriptPanel token={token} asset={asset} videoRef={videoRef} />}
       {(!src || loadFailed || (!original && !video)) && (preview || lookupError) && (
         <Button variant="outline" className="mt-3" onClick={openOriginal} disabled={lookingUp}>Open original</Button>
       )}
@@ -126,7 +142,7 @@ function AssetDetails({ token, asset, devices }) {
   );
 }
 
-export default function MediaViewer({ token, asset, devices, close, previous, next }) {
+export default function MediaViewer({ token, asset, devices, close, previous, next, initialTimeMs }) {
   const video = asset.media_type === 'video';
 
   function navigate(event) {
@@ -139,24 +155,26 @@ export default function MediaViewer({ token, asset, devices, close, previous, ne
   }
 
   return (
-    <MediaDialog onClose={close} onKeyDown={navigate} initialFocus="#media-close-viewer" wide>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">{video ? 'Video' : 'Photo'}</p>
-          <MediaDialogTitle className="mt-1 break-all text-xl font-semibold">{asset.filename}</MediaDialogTitle>
+    <Dialog defaultOpen container={document.getElementById('media-app')} closeOnOutsidePress={false} onOpenChange={(open) => { if (!open) close(); }}>
+      <DialogContent onKeyDown={navigate} initialFocus="#media-close-viewer" showCloseButton={false} className="max-w-4xl">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">{video ? 'Video' : 'Photo'}</p>
+            <DialogTitle className="mt-1 break-all text-xl font-semibold">{asset.filename}</DialogTitle>
+          </div>
+          <div className="flex gap-0.5">
+            <Button variant="ghost" size="icon" aria-label="Previous item" onClick={previous} disabled={!previous}><ChevronLeft aria-hidden="true" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Next item" onClick={next} disabled={!next}><ChevronRight aria-hidden="true" /></Button>
+            <DialogClose id="media-close-viewer" variant="ghost" size="icon" aria-label="Close viewer"><X aria-hidden="true" /></DialogClose>
+          </div>
         </div>
-        <div className="flex gap-0.5">
-          <Button variant="ghost" size="icon" aria-label="Previous item" onClick={previous} disabled={!previous}><ChevronLeft aria-hidden="true" /></Button>
-          <Button variant="ghost" size="icon" aria-label="Next item" onClick={next} disabled={!next}><ChevronRight aria-hidden="true" /></Button>
-          <MediaDialogClose id="media-close-viewer" variant="ghost" size="icon" aria-label="Close viewer"><X aria-hidden="true" /></MediaDialogClose>
-        </div>
-      </div>
-      <AssetPreview key={`preview-${asset.id}`} token={token} asset={asset} video={video} />
-      <AssetDetails key={`details-${asset.id}`} token={token} asset={asset} devices={devices} />
-      <details className="mt-5 border-t border-border pt-3 text-sm text-muted-foreground">
-        <summary className="cursor-pointer">Notes</summary>
-        <p className="mt-2">Notes are coming later.</p>
-      </details>
-    </MediaDialog>
+        <AssetPreview key={`preview-${asset.id}`} token={token} asset={asset} video={video} initialTimeMs={initialTimeMs} />
+        <AssetDetails key={`details-${asset.id}`} token={token} asset={asset} devices={devices} />
+        <details className="mt-5 border-t border-border pt-3 text-sm text-muted-foreground">
+          <summary className="cursor-pointer">Notes</summary>
+          <p className="mt-2">Notes are coming later.</p>
+        </details>
+      </DialogContent>
+    </Dialog>
   );
 }

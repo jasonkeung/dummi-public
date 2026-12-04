@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "paths": {
+      "@dummi/design-system": ["./src"],
+      "@dummi/design-system/utils": ["./src/utils.js"],
+      "@dummi/design-system/tokens.css": ["./src/tokens.css"],
+      "@dummi/design-system/lib": ["./src/lib"],
+      "@dummi/design-system/hooks": ["./src/hooks"],
+      "@dummi/design-system/*": ["./src/*.jsx"]
+    }
+  },
+  "include": ["src"]
+}

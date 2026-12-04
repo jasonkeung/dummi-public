@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { BookOpen, Search } from 'lucide-react';
-import { Field, FieldLabel } from '@ui-sdk/react/field';
-import { GalleryButton, GalleryInput } from '../components/gallery-controls';
+import { Field, FieldLabel } from '@dummi/design-system/field';
+import { Button } from '@dummi/design-system/button';
+import { Input } from '@dummi/design-system/input';
 import { Card, CardContent } from '@dummi/design-system/card';
 
 const FIELD_NOTES = [
@@ -39,7 +40,7 @@ export function Prototypes() {
             <FieldLabel className="text-sm font-semibold">Search notes</FieldLabel>
             <div className="relative">
               <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <GalleryInput
+              <Input
                 ref={searchRef}
                 type="search"
                 value={search}
@@ -72,7 +73,7 @@ export function Prototypes() {
             <div className="rounded-xl border border-dashed border-input p-5">
               <h4 className="font-bold">No notes match your search</h4>
               <p className="mt-1 text-sm text-muted-foreground">Try a title or category, or clear your search to see all notes.</p>
-              <GalleryButton variant="outline" className="mt-4 border-input" onClick={clearSearch}>Clear search</GalleryButton>
+              <Button variant="outline" className="mt-4 border-input" onClick={clearSearch}>Clear search</Button>
             </div>
           )}
         </CardContent>

@@ -3,7 +3,6 @@ import { ArrowUpRight } from 'lucide-react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { SupabaseProvider, useSupabase } from './contexts/SupabaseContext';
 import { SimpleAuthProvider } from './contexts/SimpleAuthContext';
-import '@dummi/design-system/tokens.css';
 import './index.css';
 
 const Design = lazy(() => import('./design/App'));

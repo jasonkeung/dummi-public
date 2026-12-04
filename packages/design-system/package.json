@@ -4,17 +4,31 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./agent": "./src/agent.js",
+    "./alert-dialog": "./src/alert-dialog.jsx",
     "./button": "./src/button.jsx",
     "./card": "./src/card.jsx",
+    "./checkbox": "./src/checkbox.jsx",
+    "./dialog": "./src/dialog.jsx",
+    "./field": "./src/field.jsx",
     "./input": "./src/input.jsx",
     "./label": "./src/label.jsx",
+    "./segmented-control": "./src/segmented-control.jsx",
+    "./select": "./src/select.jsx",
+    "./switch": "./src/switch.jsx",
+    "./tabs": "./src/tabs.jsx",
+    "./toast": "./src/toast.jsx",
+    "./toggle": "./src/toggle.jsx",
     "./utils": "./src/utils.js",
-    "./tokens.css": "./src/tokens.css"
+    "./tokens.css": "./src/tokens.css",
+    "./*": "./src/*.jsx"
   },
   "dependencies": {
-    "@radix-ui/react-slot": "^1.2.3",
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/react": "0.1.0-beta.23",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "lucide-react": "^0.539.0",
     "tailwind-merge": "^3.3.1"
   },
   "peerDependencies": {

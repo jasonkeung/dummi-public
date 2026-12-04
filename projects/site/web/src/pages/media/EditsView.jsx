@@ -5,8 +5,8 @@ import { editPath, mediaRequest, presignedUrl } from './api';
 import { captureDay, displayDate, formatTimestamp } from './format';
 import { useCaptions } from './captions';
 import CaptionsBar from './CaptionsBar';
-import MediaDialog, { MediaDialogClose, MediaDialogTitle } from './MediaDialog';
-import { Button } from './controls';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@dummi/design-system/dialog';
+import { Button } from '@dummi/design-system/button';
 
 const statusStyles = {
   queued: 'bg-muted text-muted-foreground',
@@ -63,37 +63,39 @@ function EditPlayer({ token, edit, close }) {
   }
 
   return (
-    <MediaDialog onClose={close} wide initialFocus="#media-close-edit">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">Edit</p>
-          <MediaDialogTitle className="mt-1 break-all text-xl font-semibold">{edit.title || 'Untitled cut'}</MediaDialogTitle>
-        </div>
-        <MediaDialogClose id="media-close-edit" variant="ghost" size="icon" aria-label="Close player"><X aria-hidden="true" /></MediaDialogClose>
-      </div>
-      <div className="mt-4 overflow-hidden rounded-xl bg-(--surface-inverse)">
-        {outputUrl ? (
-          <video key={outputUrl} src={outputUrl} controls playsInline preload="auto" aria-label={edit.title || 'Untitled cut'}
-            className="aspect-video max-h-[55dvh] w-full">
-            {captions.trackUrl && <track kind="subtitles" src={captions.trackUrl} srcLang={captions.trackLang} label={captions.trackLang} default />}
-          </video>
-        ) : (
-          <div className="grid aspect-video max-h-[45dvh] place-content-center justify-items-center gap-3 px-4 text-center text-(--text-inverse)">
-            <Film aria-hidden="true" className="size-6" />
-            <p role="status">{error ? 'Could not open this edit.' : 'Opening edit…'}</p>
+    <Dialog defaultOpen container={document.getElementById('media-app')} closeOnOutsidePress={false} onOpenChange={(open) => { if (!open) close(); }}>
+      <DialogContent initialFocus="#media-close-edit" showCloseButton={false} className="max-w-4xl">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">Edit</p>
+            <DialogTitle className="mt-1 break-all text-xl font-semibold">{edit.title || 'Untitled cut'}</DialogTitle>
           </div>
-        )}
-      </div>
-      <CaptionsBar enabled={captionsOn} onToggle={() => setCaptionsOn((value) => !value)}
-        language={captions.language} onLanguageChange={captions.setLanguage}
-        status={captions.status} error={captions.error} />
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button onClick={downloadMp4} disabled={download === 'requested' || !outputUrl}>
-          <Download aria-hidden="true" /> {download === 'requested' ? 'Preparing download…' : 'Download MP4'}
-        </Button>
-        {download === 'failed' && <p role="alert" className="text-sm text-destructive">Could not start download.</p>}
-      </div>
-    </MediaDialog>
+          <DialogClose id="media-close-edit" variant="ghost" size="icon" aria-label="Close player"><X aria-hidden="true" /></DialogClose>
+        </div>
+        <div className="mt-4 overflow-hidden rounded-xl bg-(--surface-inverse)">
+          {outputUrl ? (
+            <video key={outputUrl} src={outputUrl} controls playsInline preload="auto" aria-label={edit.title || 'Untitled cut'}
+              className="aspect-video max-h-[55dvh] w-full">
+              {captions.trackUrl && <track kind="subtitles" src={captions.trackUrl} srcLang={captions.trackLang} label={captions.trackLang} default />}
+            </video>
+          ) : (
+            <div className="grid aspect-video max-h-[45dvh] place-content-center justify-items-center gap-3 px-4 text-center text-(--text-inverse)">
+              <Film aria-hidden="true" className="size-6" />
+              <p role="status">{error ? 'Could not open this edit.' : 'Opening edit…'}</p>
+            </div>
+          )}
+        </div>
+        <CaptionsBar enabled={captionsOn} onToggle={() => setCaptionsOn((value) => !value)}
+          language={captions.language} onLanguageChange={captions.setLanguage}
+          status={captions.status} error={captions.error} />
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Button onClick={downloadMp4} disabled={download === 'requested' || !outputUrl}>
+            <Download aria-hidden="true" /> {download === 'requested' ? 'Preparing download…' : 'Download MP4'}
+          </Button>
+          {download === 'failed' && <p role="alert" className="text-sm text-destructive">Could not start download.</p>}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

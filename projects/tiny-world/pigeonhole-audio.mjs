@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import {execFile, spawnSync} from 'node:child_process'
+import {spawnSync} from 'node:child_process'
 import {mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {promisify} from 'node:util'
+import {parseArgs} from 'node:util'
+import {alignWordsToEnvelope, resolveProvider, synthesizeShot, tokenizeWords} from './tts-engine.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const publicAudio = join(here, 'studio/public/audio')
@@ -12,60 +13,45 @@ const out = join(publicAudio, 'pigeonhole')
 const fps = 30
 const sampleRate = 48_000
 const samplesPerFrame = sampleRate / fps
-const voice = 'en-US-AndrewNeural'
-const rate = '+8%'
 const breathFrames = 6
 
 // Each cue is [id, spoken anchor, occurrence, sound, gain]. The frame is shared
 // by the director and the SFX stem, so retiming narration also moves the hits.
 const script = [
-  ['hook_nyc', 'Right now, two strangers in New York City have the exact same number of hairs on their head—and I can prove it without counting a single one.', [
+  ['hook_nyc', "Somewhere in New York City right now, two total strangers have the exact same number of hairs on their head. Sounds completely made up, right? You don't even have to check a single person to prove it.", [
     ['pair', 'same', 1, 'chime', 0.11],
   ]],
-  ['socks_warmup', 'Start simple. Suppose your drawer has black socks and blue socks in the dark. Pull one—black. Pull two—blue. Pull a third sock, and a match is guaranteed.', [
+  ['socks_warmup', "Picture grabbing socks in a pitch-black room. Your drawer only has black and blue. Pull two—maybe you get unlucky: one black, one blue. Now grab a third. Doesn't matter what's in your hand—you've got a matching pair.", [
     ['sock1', 'black', 2, 'pop', 0.14],
     ['sock2', 'blue', 2, 'pop', 0.14],
-    ['sock3', 'match', 1, 'chime', 0.17],
+    ['sock3', 'third', 1, 'pop', 0.14],
+    ['match', 'matching', 1, 'chime', 0.17],
   ]],
-  ['pigeons_rule', "That's the Pigeonhole Principle. Put four pigeons into three holes, and at least one hole gets squeezed. More items than containers means a collision is forced.", [
-    ['hop1', 'holes', 1, 'pop', 0.13],
-    ['hop2', 'and', 1, 'pop', 0.13],
-    ['hop3', 'least', 1, 'pop', 0.13],
-    ['squeeze', 'squeezed', 1, 'soldout', 0.16],
+  ['pigeons_rule', "Mathematicians call that the Pigeonhole Principle, and yeah, it sounds ridiculously obvious. Try stuffing four pigeons into three holes—somebody's getting a roommate. More stuff than slots means a collision has to happen.", [
+    ['hop1', 'pigeons', 1, 'pop', 0.13],
+    ['hop2', 'three', 1, 'pop', 0.13],
+    ['hop3', 'holes', 1, 'pop', 0.13],
+    ['squeeze', 'roommate', 1, 'soldout', 0.16],
     ['rule', 'collision', 1, 'chime', 0.12],
   ]],
-  ['nyc_proof', 'Now zoom out to New York. A human head holds at most about one hundred fifty thousand hairs—so picture one hundred fifty thousand buckets. Drop eight point three million New Yorkers in, and at least fifty-six people must share an exact hair count.', [
+  ['nyc_proof', "Watch what that dead-simple rule does to New York. Even the thickest head of hair tops out around a hundred fifty thousand strands. Line up a hundred fifty thousand buckets—one for every hair count. Drop eight point three million New Yorkers in, and at least fifty-six strangers get jammed into the same bucket.", [
     ['buckets', 'buckets', 1, 'tick', 0.09],
     ['population', 'million', 1, 'tick', 0.09],
-    ['overflow', 'fifty', 3, 'soldout', 0.14],
+    ['overflow', 'fifty-six', 1, 'soldout', 0.14],
   ]],
-  ['zip_compression', "Every programmer hits this exact wall. Why can't a ZIP app shrink every file? Take all sixteen four-bit files. There are only fourteen shorter files possible. Two different files get forced into the same compressed code—unzip it, and the computer has no idea which file was yours.", [
+  ['zip_compression', "And this exact trap kills one of the biggest dreams in computer science: a ZIP app that shrinks every file. Look at every four-bit file—there are sixteen. Count every shorter file—only fourteen exist. Two different files get forced into the exact same compressed slot. Hit unzip, and your computer has no clue which file was yours.", [
     ['inputs', 'sixteen', 1, 'tick', 0.09],
     ['slots', 'fourteen', 1, 'tick', 0.09],
     ['collision', 'same', 1, 'soldout', 0.17],
     ['glitch', 'no', 1, 'soldout', 0.21],
   ]],
-  ['loop_payoff', "Socks, cities, or code—when items outnumber slots, a collision is mathematically unavoidable. And that's why...", [
-    ['finalRule', 'collision', 1, 'chime', 0.16],
+  ['loop_payoff', "A drawer of socks, a broken ZIP app, eight million people—same stubborn math. Which is why...", [
+    ['recapSocks', 'socks', 1, 'pop', 0.09],
+    ['recapZip', 'zip', 1, 'pop', 0.09],
+    ['recapCity', 'million', 1, 'pop', 0.09],
+    ['finalRule', 'same', 1, 'chime', 0.16],
   ]],
 ]
-
-const streamWords = `
-import asyncio, json, sys, edge_tts
-
-async def main():
-    text, voice, rate, output = sys.argv[1:]
-    words = []
-    with open(output, "wb") as audio:
-        async for part in edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary").stream():
-            if part["type"] == "audio":
-                audio.write(part["data"])
-            elif part["type"] == "WordBoundary":
-                words.append([part["text"], part["offset"], part["duration"]])
-    print(json.dumps(words))
-
-asyncio.run(main())
-`
 
 function run(command, args) {
   const result = spawnSync(command, args, {maxBuffer: 32 * 1024 * 1024})
@@ -74,42 +60,24 @@ function run(command, args) {
 }
 
 const ffmpeg = (args) => run('ffmpeg', ['-nostdin', '-hide_banner', ...args])
-const exec = promisify(execFile)
-
-async function narrate(python, stage, [id, text, anchors]) {
-  const mp3 = join(stage, id + '.mp3')
-  let boundaries
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try {
-      const {stdout} = await exec(python, ['-c', streamWords, text, voice, rate, mp3], {timeout: 30_000})
-      boundaries = JSON.parse(stdout)
-      if (!boundaries.length) throw new Error('Empty word boundaries')
-      break
-    } catch (error) {
-      if (attempt === 3) throw error
-      await new Promise((resolve) => setTimeout(resolve, (attempt + 1) * 1000))
-    }
-  }
-
-  const duration = Number(run('ffprobe', [
-    '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', mp3,
-  ]).stdout)
-  if (!(duration > 0)) throw new Error(`Invalid narration duration for ${id}`)
-  const pcm = ffmpeg(['-i', mp3, '-ac', '1', '-ar', String(sampleRate), '-f', 's16le', '-']).stdout
-  const toSamples = (ticks) => Math.round(ticks * sampleRate / 10_000_000)
-  const rawWords = boundaries.map(([word, offset, length]) => ({
-    word, start: toSamples(offset), end: toSamples(offset + length),
-  }))
-  // Keep the speech waveform and short breaths intact. Only trim excessive
-  // gaps between words and surplus silence around each separately voiced shot.
+function prepareShot([id, text, anchors], {pcm, words: rawWords, provider, alignment}) {
+  const spoken = alignWordsToEnvelope('speech', pcm, sampleRate)[0]
+  const head = Math.max(0, Math.min(spoken.start, rawWords[0].start) - Math.round(0.055 * sampleRate))
+  const tail = Math.min(pcm.length / 2, Math.max(spoken.end, rawWords.at(-1).end) + Math.round(0.065 * sampleRate))
+  // Cut only the quiet center of unusually long pauses, leaving room for
+  // sentence breaks and breaths. The low threshold protects consonant tails.
   const cuts = []
-  const head = Math.max(0, rawWords[0].start - Math.round(0.055 * sampleRate))
-  const tail = Math.min(pcm.length / 2, rawWords.at(-1).end + Math.round(0.065 * sampleRate))
-  for (let index = 1; index < rawWords.length; index++) {
-    const {end} = rawWords[index - 1]
-    const {start} = rawWords[index]
-    if ((start - end) / sampleRate > 0.46) {
-      cuts.push([end + Math.round(0.16 * sampleRate), start - Math.round(0.13 * sampleRate)])
+  if (provider !== 'file') {
+    const window = sampleRate / 100
+    let quietStart = head
+    for (let start = head; start + window <= tail; start += window) {
+      let sum = 0
+      for (let sample = start; sample < start + window; sample++) sum += pcm.readInt16LE(sample * 2) ** 2
+      if (sum / window < 75 ** 2) continue
+      if (quietStart > head && start - quietStart > 0.32 * sampleRate) {
+        cuts.push([quietStart + 0.105 * sampleRate, start - 0.105 * sampleRate])
+      }
+      quietStart = start + window
     }
   }
   const clips = []
@@ -130,13 +98,55 @@ async function narrate(python, stage, [id, text, anchors]) {
     endFrame: Math.min(speechFrames, Math.ceil(editedFrame(end))),
   }))
   const events = anchors.map(([eventId, anchor, occurrence, sound, gain]) => {
-    const matches = words.filter(({word}) => word.toLowerCase().split(/[^a-z]+/).includes(anchor))
+    const matches = words.filter(({word}) => word.toLowerCase() === anchor)
     const word = matches[occurrence - 1]
     if (!word) throw new Error(`Missing cue anchor ${anchor} #${occurrence} in ${id}`)
     return {id: eventId, frame: Math.max(3, word.startFrame), sound, gain}
   })
-  console.log(`${id}: ${words.length} words, ${(speechFrames / fps).toFixed(2)} s`)
+  console.log(`${id}: ${provider} / ${alignment}, ${words.length} words, ${(speechFrames / fps).toFixed(2)} s`)
   return {id, text, words, events, speechFrames, voicePcm}
+}
+
+async function narrate(options) {
+  if (options.provider === 'file') {
+    // Align the voiceover in one pass so shot cuts follow the recording.
+    const {words, pcm, provider, alignment} = await synthesizeShot(script.map(([, text]) => text).join(' '), options)
+    let cursor = 0
+    return script.map((shot) => {
+      const length = tokenizeWords(shot[1]).length
+      const window = words.slice(cursor, cursor + length)
+      const first = window[0]
+      const last = window.at(-1)
+      const start = cursor === 0 ? 0 : Math.round((words[cursor - 1].end + first.start) / 2)
+      cursor += length
+      const end = cursor === words.length ? pcm.length / 2 : Math.round((last.end + words[cursor].start) / 2)
+      return prepareShot(shot, {
+        pcm: pcm.subarray(start * 2, end * 2), provider, alignment,
+        words: window.map((word) => ({
+          ...word,
+          start: Math.max(start, word.start) - start,
+          end: Math.min(end, word.end) - start,
+        })),
+      })
+    })
+  }
+  const synthesize = async (choice) => {
+    const shots = []
+    const timing = choice.provider === 'kokoro' ? {speed: 1.08, tempo: 1.08} : {}
+    for (const shot of script) {
+      shots.push(await synthesizeShot(shot[1], {...choice, ...timing, fallback: false}))
+    }
+    return shots
+  }
+  let recordings
+  try {
+    recordings = await synthesize(options)
+  } catch (error) {
+    if (options.provider !== 'kokoro' || !error.message.startsWith('Kokoro:')) throw error
+    console.warn(`${error.message}. Falling back to Edge for the entire episode.`)
+    recordings = await synthesize({provider: 'edge'})
+  }
+  return recordings.map((recording, index) => prepareShot(script[index], recording))
 }
 
 function wav(pcm, channels) {
@@ -220,8 +230,10 @@ function music(manifest) {
     }
   })
   const zip = manifest.shots.find(({id}) => id === 'zip_compression')
-  const cut = (zip.startFrame + zip.events.find(({id}) => id === 'glitch').frame) * samplesPerFrame
-  const resume = cut + 1.5 * sampleRate
+  const phrase = zip.words.find(({word}) => word.toLowerCase() === 'your')
+  const cut = (zip.startFrame + phrase.startFrame - 2) * samplesPerFrame
+  const resume = (zip.startFrame + zip.events.find(({id}) => id === 'glitch').frame) * samplesPerFrame
+    + 1.5 * sampleRate
   let duck = 1
   for (let i = 0; i < count; i++) {
     const target = speaking[Math.floor(i / samplesPerFrame)] ? 10 ** (-3 / 20) : 1
@@ -254,12 +266,22 @@ function writeSfx(manifest, path) {
 }
 
 async function main() {
-  const cli = run('which', ['edge-tts']).stdout.toString().trim()
-  const python = readFileSync(cli, 'utf8').match(/^#!\s*(\S*python[\d.]*)/)?.[1]
-  if (!python) throw new Error('The edge-tts entry point must point to its Python installation for word timings')
+  const {values} = parseArgs({options: {
+    'voice-provider': {type: 'string'},
+    voice: {type: 'string'},
+    'voice-file': {type: 'string'},
+    mode: {type: 'string', default: 'mix'},
+    help: {type: 'boolean', short: 'h'},
+  }})
+  if (values.help) {
+    console.log('Usage: node pigeonhole-audio.mjs [--mode vo|mix] [--voice-provider kokoro|openai|elevenlabs|edge|file] [--voice <name>] [--voice-file <path>]')
+    return
+  }
+  if (!['vo', 'mix'].includes(values.mode)) throw new Error('--mode must be vo or mix')
+  const options = resolveProvider({provider: values['voice-provider'], voice: values.voice, voiceFile: values['voice-file']})
   const stage = mkdtempSync(join(tmpdir(), 'pigeonhole-audio-'))
   try {
-    const speech = await Promise.all(script.map((shot) => narrate(python, stage, shot)))
+    const speech = await narrate(options)
     const clips = []
     let totalFrames = 0
     const shots = speech.map(({voicePcm, speechFrames, ...shot}, index) => {
@@ -273,6 +295,10 @@ async function main() {
     const voicePath = join(stage, 'voice.wav')
     const musicPath = join(stage, 'music.wav')
     writeFileSync(voicePath, wav(Buffer.concat(clips), 1))
+    const preview = join(here, 'out', 'pigeonhole-vo-v2-preview.mp3')
+    mkdirSync(dirname(preview), {recursive: true})
+    ffmpeg(['-y', '-i', voicePath, '-c:a', 'libmp3lame', '-b:a', '128k', preview])
+    if (values.mode === 'vo') return
     const [left, right] = music(manifest)
     writeFileSync(musicPath, wav(stereoPcm(left, right), 2))
     const adjust = loudness(voicePath, true) - 11 - loudness(musicPath)

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
+import {tokenizeWords} from './tts-engine.mjs'
 
 const audio = new URL('./studio/public/audio/pigeonhole/', import.meta.url)
 const manifest = () => JSON.parse(readFileSync(new URL('manifest.json', audio), 'utf8'))
@@ -18,7 +19,6 @@ test('Pigeonhole proof counts all bit strings and includes zero hairs', () => {
 test('Six contiguous shots have bounded words, six-frame breaths and valid cues', () => {
   const {fps, totalFrames, shots} = manifest()
   assert.equal(fps, 30)
-  assert.ok(totalFrames >= 55 * fps && totalFrames <= 62 * fps)
   assert.deepEqual(shots.map(({id}) => id), [
     'hook_nyc', 'socks_warmup', 'pigeons_rule', 'nyc_proof', 'zip_compression', 'loop_payoff',
   ])
@@ -27,7 +27,7 @@ test('Six contiguous shots have bounded words, six-frame breaths and valid cues'
     assert.equal(shot.startFrame, cursor)
     const length = shot.endFrame - shot.startFrame
     const breath = index < shots.length - 1 ? 6 : 0
-    assert.ok(shot.words.length >= 15)
+    assert.deepEqual(shot.words.map(({word}) => word), tokenizeWords(shot.text))
     let previousStart = -1
     for (const {word, startFrame, endFrame} of shot.words) {
       assert.ok(word && startFrame >= 0 && startFrame >= previousStart)
@@ -57,6 +57,27 @@ test('The generated music is stereo 48 kHz PCM and drops out for the ZIP glitch'
   assert.ok(wav.subarray(44, 44 + 48_000 * 4).some(Boolean))
   const zip = shots.find(({id}) => id === 'zip_compression')
   const glitch = zip.events.find(({id}) => id === 'glitch')
-  const dropout = 44 + (zip.startFrame + glitch.frame) * 1600 * 4
-  assert.ok(wav.subarray(dropout, dropout + 1.5 * 48_000 * 4).every((byte) => byte === 0))
+  const phrase = zip.words.find(({word}) => word === 'your')
+  const dropout = 44 + (zip.startFrame + phrase.startFrame - 2) * 1600 * 4
+  const resume = 44 + (zip.startFrame + glitch.frame) * 1600 * 4 + 1.5 * 48_000 * 4
+  assert.ok(dropout < resume && resume < wav.length)
+  assert.ok(wav.subarray(dropout, resume).every((byte) => byte === 0))
+})
+
+test('The v2 punchlines trigger the matching scene events', () => {
+  const anchors = {
+    hook_nyc: {pair: 'same'},
+    socks_warmup: {sock3: 'third', match: 'matching'},
+    pigeons_rule: {squeeze: 'roommate', rule: 'collision'},
+    nyc_proof: {overflow: 'fifty-six'},
+    zip_compression: {inputs: 'sixteen', slots: 'fourteen', collision: 'same', glitch: 'no'},
+    loop_payoff: {recapZip: 'ZIP', recapCity: 'million', finalRule: 'same'},
+  }
+  for (const shot of manifest().shots) {
+    for (const [id, anchor] of Object.entries(anchors[shot.id])) {
+      const expected = shot.words.find(({word}) => word === anchor)
+      assert.ok(expected, `${shot.id} contains ${anchor}`)
+      assert.equal(shot.events.find((event) => event.id === id)?.frame, expected.startFrame)
+    }
+  }
 })

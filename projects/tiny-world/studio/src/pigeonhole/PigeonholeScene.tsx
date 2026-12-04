@@ -108,7 +108,7 @@ function Hook({state}: BeatProps) {
 function Sock({dark = false}: {dark?: boolean}) {
   return <g strokeLinejoin="round" strokeLinecap="round">
     <path d="M-26-68H28V17Q27 40 7 51L-28 68Q-50 77-59 58Q-67 42-49 32L-27 21Z"
-      fill={dark ? '#2b211e' : '#ab622f'} stroke={AMBER} strokeWidth={5} />
+      fill={dark ? '#211e23' : '#28528c'} stroke={AMBER} strokeWidth={5} />
     <path d="M-26-49H28M-26-38H28M-52 36Q-33 42-28 66M27 16Q12 11 2 28"
       fill="none" stroke={AMBER} strokeWidth={4} opacity={0.65} />
   </g>;
@@ -127,7 +127,7 @@ function Bucket({x, y, label, small = false, front = false}: {
 }
 
 function Socks({state}: BeatProps) {
-  const collision = state.age('sock3');
+  const collision = state.age('match', state.local - state.age('sock3'));
   const socks = [
     {event: 'sock1', x: 334, dx: -74, dark: true},
     {event: 'sock2', x: 702, dx: 66, dark: false},
@@ -259,8 +259,8 @@ function CityProof({state}: BeatProps) {
       </g>}
     </g>
     {overflow >= 0 && <g opacity={ease((overflow + 1) / 10)}>
-      <Result color={RED}>55+ IN ONE BUCKET!</Result>
-      <Label y={1362} size={29} fill={PAPER}>AT LEAST 56 SHARE A COUNT</Label>
+      <Result color={RED}>AT LEAST 56 STRANGERS</Result>
+      <Label y={1362} size={29} fill={PAPER}>IN THE SAME BUCKET</Label>
     </g>}
   </>;
 }
@@ -361,17 +361,21 @@ function Zip({state}: BeatProps) {
 
 function Loop({state}: BeatProps) {
   const rule = state.age('finalRule');
-  const cards = ['SOCKS', 'CITY', 'ZIP'];
+  const cards = [
+    {label: 'SOCKS', event: 'recapSocks'},
+    {label: 'ZIP', event: 'recapZip'},
+    {label: 'CITY', event: 'recapCity'},
+  ];
   return <>
-    {cards.map((label, i) => {
-      const t = pop(state.local - i * 19);
+    {cards.map(({label, event}, i) => {
+      const t = pop(state.age(event, i * 19) + 1);
       const x = 237 + i * 281;
       return <g key={label} opacity={clamp(t * 2)}
         transform={`translate(${x} ${blend(843, 801, clamp(t))}) scale(${t * state.breathing})`}>
         <rect x={-121} y={-134} width={242} height={260} rx={30} fill="#192130" stroke="#394a66" strokeWidth={3} />
-        {i === 0 && <g transform="translate(9 -20) rotate(16) scale(.83)"><Sock /></g>}
-        {i === 1 && <g transform="translate(-99 -4) scale(.19)"><Skyline base={200} /></g>}
-        {i === 2 && <g transform="translate(0 -17) scale(1.35)"><Chip x={0} y={0} bits="11" color={BLUE} /></g>}
+        {label === 'SOCKS' && <g transform="translate(9 -20) rotate(16) scale(.83)"><Sock /></g>}
+        {label === 'CITY' && <g transform="translate(-99 -4) scale(.19)"><Skyline base={200} /></g>}
+        {label === 'ZIP' && <g transform="translate(0 -17) scale(1.35)"><Chip x={0} y={0} bits="11" color={BLUE} /></g>}
         <Label x={0} y={91} size={30} fill={PAPER}>{label}</Label>
         <path d="M-13 155l13 13 13-13" fill="none" stroke={MINT} strokeWidth={3} opacity={ease((rule + 17) / 20)} />
       </g>;

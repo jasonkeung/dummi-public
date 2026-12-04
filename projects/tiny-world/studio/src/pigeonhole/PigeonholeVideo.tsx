@@ -10,10 +10,10 @@ export const DEFAULT_PIGEONHOLE_MANIFEST = bundledManifest as PigeonholeManifest
 export type PigeonholeVideoProps = {manifest?: PigeonholeManifest};
 
 const highlight: Record<string, string> = {
-  socks: AMBER, pigeons: AMBER, yorkers: AMBER, items: AMBER,
-  holes: BLUE, buckets: BLUE, slots: BLUE, containers: BLUE,
-  squeezed: RED, collision: RED, unzip: RED,
-  match: MINT, guaranteed: MINT, unavoidable: MINT,
+  socks: AMBER, pigeons: AMBER, yorkers: AMBER, stuff: AMBER,
+  holes: BLUE, buckets: BLUE, slots: BLUE, slot: BLUE,
+  roommate: RED, collision: RED, unzip: RED, 'fifty-six': RED,
+  matching: MINT, math: MINT,
 };
 
 export function PigeonholeVideo({manifest = DEFAULT_PIGEONHOLE_MANIFEST}: PigeonholeVideoProps) {

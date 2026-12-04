@@ -12,8 +12,9 @@ export function getPigeonholeFrameState(frame: number, manifest: PigeonholeManif
   const shot = manifest.shots.find(({endFrame}) => frame < endFrame) ?? manifest.shots[manifest.shots.length - 1];
   const local = frame - shot.startFrame;
   const length = shot.endFrame - shot.startFrame;
-  const age = (event: string) => local - (shot.events.find(({id}) => id === event)?.frame ?? Infinity);
-  // Edge's rounding can make adjacent word windows overlap by one frame.
+  const age = (event: string, fallbackFrame = Infinity) =>
+    local - (shot.events.find(({id}) => id === event)?.frame ?? fallbackFrame);
+  // Rounding sample bounds to frames can overlap adjacent word windows.
   const word = shot.words.reduce<(typeof shot.words)[number] | undefined>(
     (current, next) => local >= next.startFrame && local < next.endFrame ? next : current,
     undefined,

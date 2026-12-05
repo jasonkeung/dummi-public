@@ -1,4 +1,4 @@
-import { Button } from '@dummi/design-system/button';
+import { Button } from '@jasonkeung/design-system/button';
 import { captionLanguages } from './captions';
 
 export default function CaptionsBar({ enabled, onToggle, language, onLanguageChange, status, error }) {

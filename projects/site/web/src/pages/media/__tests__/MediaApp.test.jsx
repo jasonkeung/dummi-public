@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toast } from '@dummi/design-system/toast';
+import { toast } from '@jasonkeung/design-system/toast';
 import Site from '@/App';
 import MediaApp from '../App';
 

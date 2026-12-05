@@ -1,5 +1,5 @@
 {
-  "name": "@dummi/web",
+  "name": "@jasonkeung/web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@dummi/design-system": "0.1.0",
+    "@jasonkeung/design-system": "0.1.0",
     "@supabase/supabase-js": "^2.50.5",
     "lucide-react": "^0.539.0",
     "react": "^19.0.0",

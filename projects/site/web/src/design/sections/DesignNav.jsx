@@ -1,6 +1,6 @@
 import { Moon, Sparkles, Sprout, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { SegmentedControl, SegmentedControlItem } from '@dummi/design-system/segmented-control';
+import { SegmentedControl, SegmentedControlItem } from '@jasonkeung/design-system/segmented-control';
 
 export const DESIGN_THEMES = [
   { value: 'light', label: 'Light', Icon: Sun },

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Film, Images, X } from 'lucide-react';
-import { Button } from '@dummi/design-system/button';
+import { Button } from '@jasonkeung/design-system/button';
 import { assetPath, mediaRequest, presignedUrl } from './api';
 import { captureDay, displayDate, readableMetadata } from './format';
 import { useCaptions } from './captions';
 import CaptionsBar from './CaptionsBar';
 import TranscriptPanel from './TranscriptPanel';
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '@dummi/design-system/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@jasonkeung/design-system/dialog';
 
 function AssetPreview({ token, asset, video, initialTimeMs }) {
   const [preview, setPreview] = useState(null);

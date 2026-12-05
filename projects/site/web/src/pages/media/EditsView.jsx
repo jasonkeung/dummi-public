@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Download, Film, Play, RefreshCw, Scissors, X } from 'lucide-react';
-import { Card } from '@dummi/design-system/card';
+import { Card } from '@jasonkeung/design-system/card';
 import { editPath, mediaRequest, presignedUrl } from './api';
 import { captureDay, displayDate, formatTimestamp } from './format';
 import { useCaptions } from './captions';
 import CaptionsBar from './CaptionsBar';
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '@dummi/design-system/dialog';
-import { Button } from '@dummi/design-system/button';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@jasonkeung/design-system/dialog';
+import { Button } from '@jasonkeung/design-system/button';
 
 const statusStyles = {
   queued: 'bg-muted text-muted-foreground',

@@ -2,12 +2,12 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "paths": {
-      "@dummi/design-system": ["./src"],
-      "@dummi/design-system/utils": ["./src/utils.js"],
-      "@dummi/design-system/tokens.css": ["./src/tokens.css"],
-      "@dummi/design-system/lib": ["./src/lib"],
-      "@dummi/design-system/hooks": ["./src/hooks"],
-      "@dummi/design-system/*": ["./src/*.jsx"]
+      "@jasonkeung/design-system": ["./src"],
+      "@jasonkeung/design-system/utils": ["./src/utils.js"],
+      "@jasonkeung/design-system/tokens.css": ["./src/tokens.css"],
+      "@jasonkeung/design-system/lib": ["./src/lib"],
+      "@jasonkeung/design-system/hooks": ["./src/hooks"],
+      "@jasonkeung/design-system/*": ["./src/*.jsx"]
     }
   },
   "include": ["src"]

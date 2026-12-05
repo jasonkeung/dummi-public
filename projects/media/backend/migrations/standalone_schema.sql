@@ -1,4 +1,4 @@
--- Standalone PostgreSQL schema for Dummi (Games + Media).
+-- Standalone PostgreSQL schema for Jason Keung (Games + Media).
 -- Requires PostgreSQL 15+ with the pgvector extension (e.g. pgvector/pgvector:pg17).
 -- Applies the combined state of migrations 0021-0030 and 0080-0081 without
 -- Supabase-specific auth.users foreign keys, auth.uid() defaults, or RLS roles.

@@ -1,4 +1,4 @@
-# `@dummi/design-system`
+# `@jasonkeung/design-system`
 
 Shared theme tokens and React UI primitives built on [Vercel UI SDK](https://github.com/vercel-labs/ui) (`@ui-sdk/react`, `@ui-sdk/core`) with [shadcn/ui](https://ui.shadcn.com)'s `ui-sdk-nova` base.
 
@@ -7,9 +7,9 @@ Shared theme tokens and React UI primitives built on [Vercel UI SDK](https://git
 Import components from explicit subpaths:
 
 ```jsx
-import { Button } from '@dummi/design-system/button';
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@dummi/design-system/dialog';
-import { toast, Toaster } from '@dummi/design-system/toast';
+import { Button } from '@jasonkeung/design-system/button';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@jasonkeung/design-system/dialog';
+import { toast, Toaster } from '@jasonkeung/design-system/toast';
 ```
 
 Theme tokens live in `src/tokens.css` and are imported once in `projects/site/web/src/index.css` directly after `@layer ui-sdk;` and `@import "tailwindcss";`.

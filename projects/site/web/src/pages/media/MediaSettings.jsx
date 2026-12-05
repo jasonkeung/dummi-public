@@ -1,18 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Camera, KeyRound, LogOut } from 'lucide-react';
-import { Checkbox } from '@dummi/design-system/checkbox';
-import { Field, FieldLabel } from '@dummi/design-system/field';
-import { Switch } from '@dummi/design-system/switch';
-import { toast } from '@dummi/design-system/toast';
-import { Card } from '@dummi/design-system/card';
-import { Button } from '@dummi/design-system/button';
-import { Input } from '@dummi/design-system/input';
+import { Checkbox } from '@jasonkeung/design-system/checkbox';
+import { Field, FieldLabel } from '@jasonkeung/design-system/field';
+import { Switch } from '@jasonkeung/design-system/switch';
+import { toast } from '@jasonkeung/design-system/toast';
+import { Card } from '@jasonkeung/design-system/card';
+import { Button } from '@jasonkeung/design-system/button';
+import { Input } from '@jasonkeung/design-system/input';
 import { mediaRequest } from './api';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@dummi/design-system/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@jasonkeung/design-system/dialog';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
-} from '@dummi/design-system/alert-dialog';
+} from '@jasonkeung/design-system/alert-dialog';
 
 const card = 'gap-0 p-5';
 const scopes = [

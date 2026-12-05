@@ -32,6 +32,7 @@ function TabsList({ className, variant = "default", ...props }) {
   )
 }
 
+/** @param {import("react").ComponentProps<typeof Primitive.TabsTab>} props */
 function TabsTrigger({ className, ...props }) {
   return (
     <Primitive.TabsTab

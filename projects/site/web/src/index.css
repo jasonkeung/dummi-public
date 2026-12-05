@@ -1,6 +1,6 @@
 @layer ui-sdk;
 @import "tailwindcss";
-@import "@dummi/design-system/tokens.css";
+@import "@jasonkeung/design-system/tokens.css";
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=DM+Mono:wght@400;500&family=Karla:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
 @source "../../../../packages/design-system/src";
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));

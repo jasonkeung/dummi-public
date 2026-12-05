@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Film, Images, MapPin, Play, RefreshCw, Search } from 'lucide-react';
-import { Card } from '@dummi/design-system/card';
+import { Card } from '@jasonkeung/design-system/card';
 import { assetPath, mediaRequest, presignedUrl } from './api';
 import { displayDate, formatTimestamp, mediaGroups, readableMetadata } from './format';
 import MediaViewer from './MediaViewer';
 import SearchBar from './SearchBar';
-import { Button } from '@dummi/design-system/button';
+import { Button } from '@jasonkeung/design-system/button';
 
 const filters = [['all', 'All'], ['video', 'Videos'], ['image', 'Photos']];
 const galleryTypes = new Set(['video', 'image']);

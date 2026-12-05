@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!.npmrc
+!packages/
+!packages/design-system/
+!packages/design-system/**
+!projects/
+!projects/site/
+!projects/site/web/
+!projects/site/web/package.json
+!projects/personal-agent/
+!projects/personal-agent/**
+**/node_modules
+**/dist
+**/.data
+**/.env*

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { BookOpen, Search } from 'lucide-react';
-import { Field, FieldLabel } from '@dummi/design-system/field';
-import { Button } from '@dummi/design-system/button';
-import { Input } from '@dummi/design-system/input';
-import { Card, CardContent } from '@dummi/design-system/card';
+import { Field, FieldLabel } from '@jasonkeung/design-system/field';
+import { Button } from '@jasonkeung/design-system/button';
+import { Input } from '@jasonkeung/design-system/input';
+import { Card, CardContent } from '@jasonkeung/design-system/card';
 
 const FIELD_NOTES = [
   { title: 'After the rain', category: 'Orchard', description: 'Check the young trees and clear the path beside the fence.', minutes: 4 },

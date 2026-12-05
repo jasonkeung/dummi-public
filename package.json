@@ -1,11 +1,11 @@
 {
-  "name": "dummi",
+  "name": "jasonkeung",
   "private": true,
-  "workspaces": ["projects/site/web", "packages/design-system"],
+  "workspaces": ["projects/site/web", "projects/personal-agent", "packages/design-system"],
   "engines": { "node": ">=24" },
   "scripts": {
-    "dev": "npm run dev -w @dummi/web",
-    "build": "npm run build -w @dummi/web",
-    "test": "npm run test -w @dummi/web"
+    "dev": "npm run dev -w @jasonkeung/web",
+    "build": "npm run build -w @jasonkeung/web",
+    "test": "npm run test -w @jasonkeung/web"
   }
 }

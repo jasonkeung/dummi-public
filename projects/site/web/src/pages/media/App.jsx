@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Clapperboard, Images, Library, Settings2 } from 'lucide-react';
-import { Toaster, toast } from '@dummi/design-system/toast';
-import { Card, CardContent } from '@dummi/design-system/card';
+import { Toaster, toast } from '@jasonkeung/design-system/toast';
+import { Card, CardContent } from '@jasonkeung/design-system/card';
 import { useSupabase } from '@/contexts/SupabaseContext';
 import { mediaRequest } from './api';
 import CameraBanner from './CameraBanner';
 import EditsView from './EditsView';
 import LibraryTimeline from './LibraryTimeline';
 import MediaSettings from './MediaSettings';
-import { Button } from '@dummi/design-system/button';
+import { Button } from '@jasonkeung/design-system/button';
 
 const heading = 'font-(family-name:--font-display) font-semibold tracking-tight uppercase';
 

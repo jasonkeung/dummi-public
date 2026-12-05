@@ -5,6 +5,7 @@ import { cn } from "./utils.js"
 
 const Select = Primitive.Select
 
+/** @param {import("react").ComponentProps<typeof Primitive.SelectTrigger>} props */
 function SelectTrigger({ className, children, ...props }) {
   return (
     <Primitive.SelectTrigger
@@ -21,10 +22,12 @@ function SelectTrigger({ className, children, ...props }) {
   )
 }
 
+/** @param {import("react").ComponentProps<typeof Primitive.SelectValue>} props */
 function SelectValue({ className, ...props }) {
   return <Primitive.SelectValue data-slot="select-value" className={cn("flex-1 truncate text-start", className)} {...props} />
 }
 
+/** @param {import("react").ComponentProps<typeof Primitive.SelectContent>} props */
 function SelectContent({ className, sideOffset = 4, align = "start", ...props }) {
   return (
     <Primitive.SelectContent
@@ -54,6 +57,7 @@ function SelectLabel({ className, ...props }) {
   )
 }
 
+/** @param {import("react").ComponentProps<typeof Primitive.SelectItem>} props */
 function SelectItem({ className, children, ...props }) {
   return (
     <Primitive.SelectItem

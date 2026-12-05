@@ -14,13 +14,13 @@ const driveURL = `https://${driveHost}/`;
 const projects = [
   { path: '/media', name: 'Media', description: 'A private library for photos and videos.' },
   { path: '/games', name: 'Games', description: 'Play six games including Harvest Defense, Word Hunt, and Connections.' },
-  { path: '/design', name: 'Design Field Guide', description: 'Explore the components, tokens, and patterns behind Dummi.' },
+  { path: '/design', name: 'Design Field Guide', description: 'Explore the components, tokens, and patterns behind Jason Keung.' },
 ];
 
 function Home({ mediaOnDrive }) {
   return (
     <main className="mx-auto max-w-4xl px-6 py-20">
-      <h1 className="mb-10 text-5xl font-bold tracking-tight">Dummi</h1>
+      <h1 className="mb-10 text-5xl font-bold tracking-tight">Jason Keung</h1>
       <nav aria-label="Projects" className="grid gap-4 sm:grid-cols-3">
         {projects.map(({ name, path, description }) => {
           const external = mediaOnDrive && path === '/media';
@@ -55,7 +55,7 @@ function MediaRoute({ onDrive = false }) {
     <main className="mx-auto max-w-xl px-6 py-20">
       <h1 className="text-3xl font-bold">Media</h1>
       <p className="mt-3">Connect your Supabase project to use the media library.</p>
-      {!onDrive && <Link className="mt-4 inline-block underline" to="/">Back to Dummi</Link>}
+      {!onDrive && <Link className="mt-4 inline-block underline" to="/">Back to Jason Keung</Link>}
     </main>
   );
 }
@@ -83,7 +83,7 @@ export default function Site({ hostname = window.location.hostname } = {}) {
               <Route path="/games/*" element={<SimpleAuthProvider><Games /></SimpleAuthProvider>} />
               <Route path="/design" element={<Design />} />
             </>}
-            <Route path="*" element={<main className="p-6"><h1>Page not found</h1><Link to="/">Back to {onDrive ? 'Media' : 'Dummi'}</Link></main>} />
+            <Route path="*" element={<main className="p-6"><h1>Page not found</h1><Link to="/">Back to {onDrive ? 'Media' : 'Jason Keung'}</Link></main>} />
           </Routes>
         </Suspense>
       </SupabaseProvider>

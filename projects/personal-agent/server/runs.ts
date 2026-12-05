@@ -1,0 +1,242 @@
+import { randomUUID } from 'node:crypto';
+import { isActive, type Run, type Scope } from '../shared/domain.js';
+import { FakeHarnessAdapter, type HarnessAdapter, type HarnessStatus } from './boat.js';
+import { appendEvent, now, owns, type State, type Store } from './store.js';
+
+export class HttpError extends Error {
+  constructor(readonly statusCode: number, message: string) {
+    super(message);
+  }
+}
+
+export interface RunSubmission {
+  channelId: string;
+  targetId?: string;
+  parentRunId?: string;
+  idempotencyKey?: string;
+  input: string;
+}
+
+
+function finish(state: State, run: Run, status: Run['status'], result: Partial<HarnessStatus> = {}) {
+  const timestamp = now();
+  Object.assign(run, {
+    status, updatedAt: timestamp, completedAt: timestamp, output: result.output, error: result.error,
+  });
+  appendEvent(state, run, status, result.error ? { error: result.error } : {});
+  if (status === 'completed') {
+    state.messages.push({
+      id: randomUUID(), channelId: run.channelId, runId: run.id, authorType: 'agent',
+      authorName: state.targets.find(target => target.id === run.targetId)?.name ?? run.harness,
+      content: result.output ?? '', uiBlocks: result.uiBlocks ?? [], createdAt: timestamp,
+    });
+  }
+}
+
+export class RunService {
+  private operations = new Map<string, Promise<unknown>>();
+
+  constructor(private readonly store: Store, private readonly adapters: Record<Run['adapter'], HarnessAdapter>) {}
+
+  submitRun(scope: Scope, request: RunSubmission) {
+    return this.store.transact(state => {
+      const existing = request.idempotencyKey && state.runs.find(run => owns(scope, run) && run.idempotencyKey === request.idempotencyKey);
+      if (existing) {
+        if (existing.channelId !== request.channelId || existing.input !== request.input ||
+            existing.targetId !== (request.targetId ?? 'main-personal-agent') || existing.parentRunId !== request.parentRunId) {
+          throw new HttpError(409, 'Idempotency key already belongs to a different submission.');
+        }
+        return existing;
+      }
+      const channel = state.channels.find(item => item.id === request.channelId && owns(scope, item));
+      if (!channel) throw new HttpError(404, 'Channel not found.');
+      const target = state.targets.find(item =>
+        item.id === (request.targetId ?? 'main-personal-agent') && item.workspaceId === scope.workspaceId && item.enabled);
+      if (!target) throw new HttpError(422, 'Target is unavailable.');
+      let depth = 0;
+      if (request.parentRunId) {
+        const parent = this.requireRun(state, scope, request.parentRunId);
+        depth = parent.depth + 1;
+        if (depth > target.maxDepth) throw new HttpError(422, 'Target maximum run depth exceeded.');
+      }
+      const timestamp = now();
+      const run: Run = {
+        ...scope, ...request, id: randomUUID(), targetId: target.id, harness: target.harness, adapter: target.adapter,
+        depth, correlationToken: randomUUID(), status: 'queued', createdAt: timestamp, updatedAt: timestamp,
+      };
+      state.runs.push(run);
+      state.messages.push({
+        id: randomUUID(), channelId: run.channelId, runId: run.id, authorType: 'user',
+        authorName: 'You', content: run.input, uiBlocks: [], createdAt: timestamp,
+      });
+      appendEvent(state, run, 'queued');
+      return run;
+    });
+  }
+
+  private requireRun(state: Readonly<State>, scope: Scope, id: string) {
+    const run = state.runs.find(item => item.id === id && owns(scope, item));
+    if (!run) throw new HttpError(404, 'Run not found.');
+    return run;
+  }
+
+  list(scope: Scope, filters: { channelId?: string; parentRunId?: string; status?: string } = {}) {
+    return this.store.read(state => state.runs.filter(run =>
+      owns(scope, run) && (!filters.channelId || filters.channelId === run.channelId) &&
+      (!filters.parentRunId || filters.parentRunId === run.parentRunId) &&
+      (!filters.status || filters.status === run.status)));
+  }
+
+  get(scope: Scope, id: string) {
+    return this.store.read(state => this.requireRun(state, scope, id));
+  }
+
+  events(scope: Scope, id: string, after = 0) {
+    return this.store.read(state => ({
+      run: this.requireRun(state, scope, id),
+      events: state.events.filter(event => event.runId === id && event.seq > after),
+    }));
+  }
+
+  private async exclusive<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const operation = (this.operations.get(id) ?? Promise.resolve()).catch(() => {}).then(work);
+    this.operations.set(id, operation);
+    try {
+      return await operation;
+    } finally {
+      if (this.operations.get(id) === operation) this.operations.delete(id);
+    }
+  }
+
+  steerRun(scope: Scope, id: string, message: string) {
+    return this.exclusive(id, async () => {
+      const run = await this.get(scope, id);
+      if (run.status !== 'running' || !run.remoteRun) throw new HttpError(409, 'Only a running conversation can be steered.');
+      await this.adapters[run.adapter].steer(run.remoteRun, message);
+      return this.store.transact(state => {
+        const current = this.requireRun(state, scope, id);
+        appendEvent(state, current, 'steered', { message });
+        current.updatedAt = now();
+        return current;
+      });
+    });
+  }
+
+  cancelRun(scope: Scope, id: string) {
+    return this.exclusive(id, async () => {
+      const run = await this.get(scope, id);
+      if (run.status === 'cancelled') return run;
+      if (!isActive(run)) throw new HttpError(409, 'Run is already finished.');
+      if (run.status === 'dispatching' && !run.remoteRun) throw new HttpError(409, 'Dispatch outcome is unknown.');
+      const adapter = this.adapters[run.adapter];
+      if (run.remoteRun) await adapter.interrupt(run.remoteRun);
+      const result = await this.store.transact(state => {
+        const current = this.requireRun(state, scope, id);
+        finish(state, current, 'cancelled');
+        return current;
+      });
+      if (adapter instanceof FakeHarnessAdapter && run.remoteRun) adapter.forget(run.remoteRun);
+      return result;
+    });
+  }
+
+  async reconcileInFlightRuns() {
+    const snapshot = await this.store.transact(state => {
+      for (const run of state.runs) {
+        if (run.status !== 'dispatching' && run.status !== 'running') continue;
+        if (!run.remoteRun) {
+          finish(state, run, 'indeterminate', { error: 'Remote submission could not be confirmed after restart.' });
+        } else if (run.status === 'dispatching') {
+          run.status = 'running';
+          run.updatedAt = now();
+          appendEvent(state, run, 'running');
+        }
+      }
+      return { runs: state.runs.filter(run => run.status === 'running'), events: state.events };
+    });
+    for (const run of snapshot.runs) {
+      const adapter = this.adapters[run.adapter];
+      if (adapter instanceof FakeHarnessAdapter) adapter.restore(run, snapshot.events);
+    }
+  }
+
+  activeRuns() {
+    return this.store.read(state => state.runs.filter(isActive));
+  }
+
+  processRun(candidate: Run) {
+    return this.exclusive(candidate.id, async () => {
+      const run = await this.get(candidate, candidate.id);
+      if (run.status === 'queued') await this.dispatch(run);
+      if (run.status === 'running') await this.poll(run);
+    });
+  }
+
+  private async dispatch(run: Run) {
+    const { target, channel, notes } = await this.store.read(state => ({
+      target: state.targets.find(item => item.id === run.targetId && item.workspaceId === run.workspaceId && item.enabled),
+      channel: state.channels.find(item => item.id === run.channelId && owns(run, item)),
+      notes: state.notes.filter(note => owns(run, note) && (!note.channelId || note.channelId === run.channelId)),
+    }));
+    const adapter = this.adapters[run.adapter];
+    const fail = (status: 'failed' | 'indeterminate', error: unknown) => this.store.transact(state => {
+      finish(state, this.requireRun(state, run, run.id), status, { error: error instanceof Error ? error.message : String(error) });
+    });
+    if (!target || !channel || target.adapter !== run.adapter) {
+      await fail('failed', 'Channel or execution target is unavailable.');
+      return;
+    }
+    let sandboxId: string;
+    try {
+      ({ sandboxId } = await adapter.ensureReady(target));
+    } catch (error) {
+      await fail('failed', error);
+      return;
+    }
+    await this.store.transact(state => {
+      const current = this.requireRun(state, run, run.id);
+      current.status = 'dispatching';
+      current.updatedAt = now();
+      appendEvent(state, current, 'dispatching', { correlationToken: current.correlationToken, sandboxId });
+    });
+    let remoteRun;
+    try {
+      remoteRun = await adapter.submit({ ...target, sandboxId }, {
+        prompt: run.input, correlationToken: run.correlationToken, instructions: channel.instructions,
+        notes: notes.map(({ title, body }) => ({ title, body })),
+      });
+      if (!remoteRun.sandboxId || !remoteRun.conversationId || !remoteRun.promptId) {
+        throw new Error('Harness returned an incomplete remote run handle.');
+      }
+    } catch (error) {
+      await fail('indeterminate', error);
+      return;
+    }
+    try {
+      await this.store.transact(state => {
+        const current = this.requireRun(state, run, run.id);
+        Object.assign(current, { remoteRun, status: 'running', updatedAt: now() });
+        appendEvent(state, current, 'running');
+      });
+    } catch (error) {
+      await fail('indeterminate', error);
+    }
+  }
+
+  private async poll(run: Run) {
+    if (!run.remoteRun) return;
+    const adapter = this.adapters[run.adapter];
+    const result = await adapter.status(run.remoteRun);
+    const { events, nextCursor } = await adapter.events(run.remoteRun, run.remoteCursor);
+    if (!events.length && result.state === 'running') return;
+    await this.store.transact(state => {
+      const current = this.requireRun(state, run, run.id);
+      for (const event of events) appendEvent(state, current, event.kind, event.payload);
+      current.remoteCursor = nextCursor;
+      current.updatedAt = now();
+      if (result.state !== 'running') finish(state, current, result.state, result);
+    });
+    if (result.state !== 'running' && adapter instanceof FakeHarnessAdapter) adapter.forget(run.remoteRun);
+  }
+}
+

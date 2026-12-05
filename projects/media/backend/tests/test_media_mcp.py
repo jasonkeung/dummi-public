@@ -238,7 +238,7 @@ def test_initialize(setup):
         "result": {
             "protocolVersion": "2024-11-05",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "dummi-media", "version": "0.1.0"},
+            "serverInfo": {"name": "jasonkeung-media", "version": "0.1.0"},
         },
     }
 

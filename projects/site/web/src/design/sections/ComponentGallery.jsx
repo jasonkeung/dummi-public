@@ -4,16 +4,16 @@ import { useWebMCP } from 'use-webmcp-tool';
 import {
   AlertDialog, AlertDialogCancel, AlertDialogClose, AlertDialogContent, AlertDialogFooter,
   AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger,
-} from '@dummi/design-system/alert-dialog';
-import { Checkbox } from '@dummi/design-system/checkbox';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@dummi/design-system/field';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dummi/design-system/select';
-import { Tabs, TabsList, TabsContent, TabsTrigger } from '@dummi/design-system/tabs';
-import { createToaster, Toaster } from '@dummi/design-system/toast';
-import { Toggle } from '@dummi/design-system/toggle';
-import { Card, CardContent } from '@dummi/design-system/card';
-import { Button } from '@dummi/design-system/button';
-import { Input } from '@dummi/design-system/input';
+} from '@jasonkeung/design-system/alert-dialog';
+import { Checkbox } from '@jasonkeung/design-system/checkbox';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@jasonkeung/design-system/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@jasonkeung/design-system/select';
+import { Tabs, TabsList, TabsContent, TabsTrigger } from '@jasonkeung/design-system/tabs';
+import { createToaster, Toaster } from '@jasonkeung/design-system/toast';
+import { Toggle } from '@jasonkeung/design-system/toggle';
+import { Card, CardContent } from '@jasonkeung/design-system/card';
+import { Button } from '@jasonkeung/design-system/button';
+import { Input } from '@jasonkeung/design-system/input';
 
 function CoreDemo() {
   const [saved, setSaved] = useState(false);

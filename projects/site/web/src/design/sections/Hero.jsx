@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight } from 'lucide-react';
-import { Button } from '@dummi/design-system/button';
+import { Button } from '@jasonkeung/design-system/button';
 import farmhouseDusk from '../art/farmhouse-dusk.png';
 
 export function Hero() {

@@ -22,7 +22,7 @@ async def lifespan(application: FastAPI):
             pool.close()
 
 
-app = FastAPI(title="Dummi", lifespan=lifespan)
+app = FastAPI(title="Jason Keung Media", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[

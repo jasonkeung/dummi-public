@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { Button } from '@dummi/design-system/button';
-import { Input } from '@dummi/design-system/input';
+import { Button } from '@jasonkeung/design-system/button';
+import { Input } from '@jasonkeung/design-system/input';
 
 export default function SearchBar({ onSearch, onClear, searching, active }) {
   const [value, setValue] = useState('');

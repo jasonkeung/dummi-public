@@ -2,7 +2,7 @@
 
 ## Design System & UI SDK
 
-All shared UI controls live in `@dummi/design-system` (`packages/design-system`), built on shadcn's `ui-sdk` base (`ui-sdk-nova`, `@ui-sdk/react`, and `@ui-sdk/core`). Import controls from `@dummi/design-system/*` rather than importing `@ui-sdk/react/*` primitives directly in app code (see `packages/design-system/README.md`).
+All shared UI controls live in `@jasonkeung/design-system` (`packages/design-system`), built on shadcn's `ui-sdk` base (`ui-sdk-nova`, `@ui-sdk/react`, and `@ui-sdk/core`). Import controls from `@jasonkeung/design-system/*` rather than importing `@ui-sdk/react/*` primitives directly in app code (see `packages/design-system/README.md`).
 
 Before using or extending UI SDK primitives:
 

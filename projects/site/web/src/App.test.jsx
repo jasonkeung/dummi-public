@@ -9,7 +9,7 @@ afterEach(cleanup);
 it.each(['jasonkeung.com', 'www.jasonkeung.com'])('links from the public site %s to canonical Drive', (hostname) => {
   window.history.replaceState(null, '', '/');
   render(<Site hostname={hostname} />);
-  expect(screen.getByRole('heading', { name: 'Dummi' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Jason Keung' })).toBeVisible();
   expect(screen.getByRole('link', { name: /^Media/ })).toHaveAttribute('href', 'https://drive.jasonkeung.com/');
 });
 
@@ -24,7 +24,7 @@ it('does not serve library sign-in or a Media manifest on the public apex /media
 it('keeps the Drive root special case scoped to the exact hostname', () => {
   window.history.replaceState(null, '', '/');
   render(<Site hostname="drive.jasonkeung.com.example.invalid" />);
-  expect(screen.getByRole('heading', { name: 'Dummi' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Jason Keung' })).toBeVisible();
   expect(screen.getByRole('link', { name: /^Media/ })).toHaveAttribute('href', '/media');
 });
 

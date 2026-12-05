@@ -52,6 +52,7 @@ function DialogFooter({ className, ...props }) {
   return <div data-slot="dialog-footer" className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)} {...props} />
 }
 
+/** @param {import("react").ComponentProps<typeof Primitive.DialogTitle>} props */
 function DialogTitle({ className, ...props }) {
   return <Primitive.DialogTitle data-slot="dialog-title" className={cn("text-lg leading-tight font-semibold", className)} {...props} />
 }

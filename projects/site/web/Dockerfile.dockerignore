@@ -9,6 +9,8 @@
 !projects/site/
 !projects/site/web/
 !projects/site/web/**
+!projects/personal-agent/
+!projects/personal-agent/package.json
 **/node_modules
 **/dist
 **/.env*

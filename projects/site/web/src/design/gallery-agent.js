@@ -1,4 +1,4 @@
-import { createAgent, registerTools } from '@dummi/design-system/agent';
+import { createAgent, registerTools } from '@jasonkeung/design-system/agent';
 
 let agent;
 

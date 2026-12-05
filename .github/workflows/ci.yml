@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm test -w @jasonkeung/personal-agent
+      - run: npm run build -w @jasonkeung/personal-agent
 
   media:
     runs-on: ubuntu-latest
@@ -54,6 +56,11 @@ jobs:
             context: .
             port: 80
             health: /healthz
+          - service: personal-agent
+            dockerfile: projects/personal-agent/Dockerfile
+            context: .
+            port: 3030
+            health: /healthz
           - service: api
             dockerfile: projects/media/backend/Dockerfile
             context: projects/media/backend
@@ -67,26 +74,32 @@ jobs:
         env:
           DOCKERFILE: ${{ matrix.dockerfile }}
           CONTEXT: ${{ matrix.context }}
-        run: docker build --tag dummi-ci --file "$DOCKERFILE" "$CONTEXT"
+        run: docker build --tag jasonkeung-ci --file "$DOCKERFILE" "$CONTEXT"
       - name: Verify container health
         env:
           SERVICE: ${{ matrix.service }}
           PORT: ${{ matrix.port }}
           HEALTH_PATH: ${{ matrix.health }}
         run: |
-          docker run --detach --publish "127.0.0.1:8080:$PORT" --name dummi-ci dummi-ci
+          docker run --detach --publish "127.0.0.1:8080:$PORT" --name jasonkeung-ci jasonkeung-ci
           base=http://127.0.0.1:8080
           curl --fail --silent --show-error --max-time 5 --retry 12 --retry-all-errors --retry-delay 2 "$base$HEALTH_PATH"
           if [ "$SERVICE" = web ]; then
             curl --fail --silent --show-error "$base/games/wordle" > response.html
-            grep -Fq '<title>Dummi</title>' response.html
+            grep -Fq '<title>Jason Keung</title>' response.html
             curl --fail --silent --show-error "$base/assets/manifest-media.json" > /dev/null
+          elif [ "$SERVICE" = personal-agent ]; then
+            curl --fail --silent --show-error "$base/" > response.html
+            grep -Fq '<title>Personal Agent</title>' response.html
+            curl --fail --silent --show-error "$base/api/channels" > channels.json
+            grep -Fq '"slug":"inbox"' channels.json
           fi
       - name: Container logs
         if: failure()
-        run: docker logs dummi-ci
+        run: docker logs jasonkeung-ci
 
   required:
+    # This name matches the required status check in the Protect main ruleset.
     name: Dummi required checks
     runs-on: ubuntu-latest
     if: always()

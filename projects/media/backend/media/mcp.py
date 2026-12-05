@@ -36,7 +36,7 @@ from .router import (
 )
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "dummi-media", "version": "0.1.0"}
+SERVER_INFO = {"name": "jasonkeung-media", "version": "0.1.0"}
 
 # JSON-RPC 2.0 error codes.
 PARSE_ERROR = -32700

@@ -12,10 +12,10 @@
     "prefix": ""
   },
   "aliases": {
-    "components": "@dummi/design-system",
-    "ui": "@dummi/design-system",
-    "utils": "@dummi/design-system/utils",
-    "lib": "@dummi/design-system/lib",
-    "hooks": "@dummi/design-system/hooks"
+    "components": "@jasonkeung/design-system",
+    "ui": "@jasonkeung/design-system",
+    "utils": "@jasonkeung/design-system/utils",
+    "lib": "@jasonkeung/design-system/lib",
+    "hooks": "@jasonkeung/design-system/hooks"
   }
 }

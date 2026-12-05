@@ -1,4 +1,4 @@
-# Dummi media worker
+# Jason Keung media worker
 
 The worker uses the Phase 1A BlobStore and Supabase job-claim RPC. It writes
 `captured_at` when no capture time is already recorded and stores duration,
@@ -10,10 +10,10 @@ UTC offset are left unset. The worker does not look up place names.
 Build from the repository root and test with synthetic media only:
 
 ```sh
-docker build -f worker/Dockerfile -t dummi-media-worker:test .
+docker build -f worker/Dockerfile -t jasonkeung-media-worker:test .
 docker run --rm --network none --cpus 1.5 --memory 1g \
   --mount "type=bind,src=$PWD/worker/tests,dst=/app/worker/tests,readonly" \
-  dummi-media-worker:test python -m unittest discover -s worker/tests -v
+  jasonkeung-media-worker:test python -m unittest discover -s worker/tests -v
 ```
 
 ## Running the worker

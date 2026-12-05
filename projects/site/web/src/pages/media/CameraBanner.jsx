@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Camera, CircleCheck } from 'lucide-react';
-import { Button } from '@dummi/design-system/button';
+import { Button } from '@jasonkeung/design-system/button';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
-} from '@dummi/design-system/alert-dialog';
+} from '@jasonkeung/design-system/alert-dialog';
 
 const states = new Set(['connected', 'backing-up', 'preparing', 'ready']);
 const bytesFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });

@@ -2,6 +2,7 @@ import { Input as InputPrimitive } from "@ui-sdk/react/input"
 
 import { cn } from "./utils.js"
 
+/** @param {import("react").ComponentProps<typeof InputPrimitive>} props */
 function Input({
   className,
   type,

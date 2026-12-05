@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY packages/design-system/package.json packages/design-system/package.json
 COPY projects/site/web/package.json projects/site/web/package.json
+COPY projects/personal-agent/package.json projects/personal-agent/package.json
 RUN npm ci
 
 COPY packages/design-system/ packages/design-system/

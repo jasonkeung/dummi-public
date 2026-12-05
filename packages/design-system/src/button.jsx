@@ -34,6 +34,7 @@ const buttonVariants = cva(
   }
 )
 
+/** @param {import("react").ComponentProps<typeof ButtonPrimitive> & import("class-variance-authority").VariantProps<typeof buttonVariants>} props */
 function Button({ className, variant, size, ...props }) {
   return (
     <ButtonPrimitive

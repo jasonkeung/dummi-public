@@ -2,8 +2,9 @@
 
 Archived videos that already have a ready ``proxy`` derivative can produce their
 ``audio`` derivative without re-downloading the 4K original: the small
-``proxy_720p.mp4`` is fetched, its audio track is extracted, and a ``transcribe``
-job is enqueued. Silent videos are skipped cleanly.
+``proxy_720p.mp4`` is fetched, its audio track is extracted, and ``transcribe``
+and ``describe_keyframes`` jobs are enqueued. Silent videos still get a
+``describe_keyframes`` job because keyframes do not depend on an audio track.
 
 Usage::
 
@@ -81,18 +82,24 @@ def process_asset(
     proxy_key: str,
     scratch: Path,
 ) -> bool:
-    """Backfill one asset's audio derivative; return False when it is silent."""
+    """Backfill one asset's audio derivative; return False when it is silent.
+
+    ``describe_keyframes`` is always enqueued (when enabled) even when the proxy
+    has no audio track, because visual keyframes do not depend on audio.
+    """
     source = _download(store, proxy_key, scratch, "proxy_720p.mp4")
     audio = scratch / "audio.m4a"
     video_derivatives(source, {"audio": audio})
-    if not audio.exists():
-        return False
-    audio_key = derivative_key(asset_id, "audio")
-    with audio.open("rb") as body:
-        store.put_if_absent(audio_key, body, content_type=M4A)
-    queue.upsert_derivatives(_job(owner_id, asset_id), {"audio": audio_key})
-    queue.enqueue_asset_job(_job(owner_id, asset_id), "transcribe")
-    return True
+    if audio.exists():
+        audio_key = derivative_key(asset_id, "audio")
+        with audio.open("rb") as body:
+            store.put_if_absent(audio_key, body, content_type=M4A)
+        queue.upsert_derivatives(_job(owner_id, asset_id), {"audio": audio_key})
+        if os.getenv("MEDIA_ENABLE_TRANSCRIBE", "1") != "0":
+            queue.enqueue_asset_job(_job(owner_id, asset_id), "transcribe")
+    if os.getenv("MEDIA_ENABLE_KEYFRAMES", "1") != "0":
+        queue.enqueue_asset_job(_job(owner_id, asset_id), "describe_keyframes")
+    return audio.exists()
 
 
 def backfill(
@@ -103,20 +110,57 @@ def backfill(
     limit: int | None = None,
     apply: bool = False,
     scratch: Path,
+    on_error=None,
 ) -> dict[str, int]:
     eligible = eligible_assets(queue, owner_id, limit=limit)
-    processed = silent = 0
+    processed = silent = failed = 0
     if apply:
         assert store is not None
         for asset_id, proxy_key in eligible:
             with TemporaryDirectory(dir=scratch) as workdir:
-                if process_asset(
-                    queue, store, owner_id, asset_id, proxy_key, Path(workdir)
-                ):
+                try:
+                    ok = process_asset(
+                        queue, store, owner_id, asset_id, proxy_key, Path(workdir)
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    # One corrupt or missing proxy must not abort the batch.
+                    failed += 1
+                    if on_error is not None:
+                        on_error(asset_id, type(exc).__name__)
+                    continue
+                if ok:
                     processed += 1
                 else:
                     silent += 1
-    return {"eligible": len(eligible), "processed": processed, "silent": silent}
+    return {
+        "eligible": len(eligible),
+        "processed": processed,
+        "silent": silent,
+        "failed": failed,
+    }
+
+
+def run_startup_backfill(
+    queue: MediaQueue,
+    store: BlobStore,
+    owner_id: UUID,
+    scratch: Path,
+    logger,
+) -> dict[str, int]:
+    """Run one apply backfill, logging structured events and surviving failures."""
+    logger("backfill_started", owner=str(owner_id))
+    summary = backfill(
+        queue,
+        store,
+        owner_id,
+        apply=True,
+        scratch=scratch,
+        on_error=lambda asset_id, error: logger(
+            "backfill_asset_failed", asset_id=str(asset_id), error=error
+        ),
+    )
+    logger("backfill_complete", **summary)
+    return summary
 
 
 def main() -> int:
@@ -174,7 +218,7 @@ def main() -> int:
     if args.apply:
         print(
             f"Eligible: {summary['eligible']}  processed: {summary['processed']}"
-            f"  silent-skipped: {summary['silent']}"
+            f"  silent-skipped: {summary['silent']}  failed: {summary['failed']}"
         )
     else:
         print(f"Eligible videos: {summary['eligible']}")

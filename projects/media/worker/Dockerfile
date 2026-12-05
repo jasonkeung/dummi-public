@@ -8,7 +8,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY worker/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
-COPY worker/runner.py worker/queue.py ./worker/
+COPY worker/runner.py worker/queue.py worker/backfill_audio.py ./worker/
 COPY worker/jobs/ ./worker/jobs/
 COPY backend/media/__init__.py backend/media/config.py backend/media/storage.py ./backend/media/
 

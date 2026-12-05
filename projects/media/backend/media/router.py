@@ -1099,3 +1099,10 @@ def get_edit_captions(
         "format": format,
         "content": content,
     }
+
+
+# Hosted Streamable HTTP MCP endpoint (POST /mcp). Imported last so that
+# ``media.mcp`` can reach the handler functions defined above without a cycle.
+from . import mcp  # noqa: E402
+
+router.include_router(mcp.router)

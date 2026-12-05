@@ -7,9 +7,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from shutil import rmtree
 from tempfile import TemporaryDirectory
-from threading import Event
+from threading import Event, Thread
 from time import monotonic
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 from psycopg.rows import dict_row
@@ -18,6 +18,7 @@ from psycopg_pool import ConnectionPool
 from backend.media.config import configured_blob_store
 from backend.media.storage import BlobStore, StorageError
 
+from .backfill_audio import run_startup_backfill
 from .jobs.handlers import HANDLERS, process
 from .jobs.source import MediaError
 from .queue import Job, MediaQueue
@@ -111,6 +112,20 @@ def scratch():
         rmtree(directory)
 
 
+def _run_startup_backfill(
+    pool: ConnectionPool, store: BlobStore, scratch_root: Path
+) -> None:
+    try:
+        owner_id = UUID(os.environ["MEDIA_OWNER_ID"].strip())
+        with TemporaryDirectory(dir=scratch_root) as workdir:
+            run_startup_backfill(
+                MediaQueue(pool), store, owner_id, Path(workdir), log
+            )
+    except Exception as exc:  # noqa: BLE001
+        # Startup backfill must never crash the main worker poll loop.
+        log("backfill_failed", level=logging.ERROR, error=type(exc).__name__)
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     shutdown = Event()
@@ -142,6 +157,16 @@ def main() -> int:
         scratch() as scratch_root,
     ):
         log("worker_started", concurrency=concurrency)
+        if (
+            os.getenv("MEDIA_BACKFILL_ON_START") == "1"
+            and os.getenv("MEDIA_OWNER_ID")
+        ):
+            Thread(
+                target=_run_startup_backfill,
+                args=(pool, store, scratch_root),
+                daemon=True,
+                name="startup-backfill",
+            ).start()
         poll(MediaQueue(pool), store, scratch_root, shutdown, concurrency)
     log("worker_stopped")
     return 0

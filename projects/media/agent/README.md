@@ -1,13 +1,45 @@
 # Media agent MCP server
 
-A dependency-light bridge so external agents (Claude Code, Cursor, T3 Code, …)
-can search the Media catalog, read transcripts and captions, and create
-multi-clip cuts through the Media API — using a scoped `dm_` bearer token
-instead of a service-role credential.
+A bridge so external agents (Claude Code, Cursor, T3 Code, ChatGPT, …) can
+search the Media catalog, read transcripts and captions, and create multi-clip
+cuts through the Media API — using a scoped `dm_` bearer token instead of a
+service-role credential.
 
-Only the Python standard library plus `httpx` are required.
+## Hosted Streamable HTTP endpoint (easiest)
 
-## Installation
+The Media backend hosts a Streamable HTTP MCP endpoint directly — no local
+server, agent bridge, container, or stored secret needed. Point any standard
+MCP client at:
+
+```
+https://api.jasonkeung.com/api/media/mcp
+```
+
+with an existing `Authorization: Bearer dm_...` header (a scoped Media API
+token, or an owner JWT). The endpoint answers `initialize`, `ping`, `tools/list`,
+and `tools/call` over JSON-RPC 2.0 and dispatches each call in-process to the
+Media API handlers, so scopes are enforced exactly like the REST API.
+
+Example MCP client config (Claude Desktop / Cursor / T3 Code / ChatGPT):
+
+```json
+{
+  "mcpServers": {
+    "media": {
+      "type": "http",
+      "url": "https://api.jasonkeung.com/api/media/mcp",
+      "headers": {
+        "Authorization": "Bearer dm_..."
+      }
+    }
+  }
+}
+```
+
+## Running over stdio (local alternative)
+
+Only the Python standard library plus `httpx` are required for the local
+stdin/stdout bridge.
 
 ```sh
 pip install httpx
@@ -15,7 +47,7 @@ pip install httpx
 
 No other packages are needed.
 
-## Configuration
+### Configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -29,7 +61,7 @@ the scopes your agent actually needs. For full read + edit access:
 - `edits:write` — create edits
 - `media:presign` — receive signed proxy/edit URLs in responses
 
-## Running over stdio
+### Running
 
 ```sh
 MEDIA_API_TOKEN=dm_... python -m agent.mcp_server

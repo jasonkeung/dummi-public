@@ -6,7 +6,12 @@ from unittest import TestCase
 from uuid import UUID, uuid4
 
 from backend.media.storage import Blob
-from worker.backfill_audio import backfill, eligible_assets, process_asset
+from worker.backfill_audio import (
+    backfill,
+    eligible_assets,
+    process_asset,
+    run_startup_backfill,
+)
 
 OWNER = str(uuid4())
 AUDIO_ASSET = UUID(int=101)
@@ -14,6 +19,7 @@ SILENT_ASSET = UUID(int=102)
 NOAUDIO_ASSET = UUID(int=103)
 HASAUDIO_ASSET = UUID(int=104)
 NOPROXY_ASSET = UUID(int=105)
+FAILING_ASSET = UUID(int=106)
 
 
 def proxy_key(asset_id):
@@ -197,7 +203,9 @@ class BackfillAudioTest(TestCase):
         summary = backfill(
             queue, None, UUID(OWNER), apply=False, scratch=self.scratch
         )
-        self.assertEqual(summary, {"eligible": 1, "processed": 0, "silent": 0})
+        self.assertEqual(
+            summary, {"eligible": 1, "processed": 0, "silent": 0, "failed": 0}
+        )
         self.assertEqual(queue.upserts, [])
         self.assertEqual(queue.enqueued, [])
 
@@ -227,14 +235,21 @@ class BackfillAudioTest(TestCase):
         summary = backfill(
             queue, store, UUID(OWNER), limit=10, apply=True, scratch=self.scratch
         )
-        self.assertEqual(summary, {"eligible": 2, "processed": 1, "silent": 1})
+        self.assertEqual(
+            summary, {"eligible": 2, "processed": 1, "silent": 1, "failed": 0}
+        )
         self.assertEqual(store.uploads, [audio_key(AUDIO_ASSET)])
         self.assertEqual(
             queue.upserts,
             [(OWNER, str(AUDIO_ASSET), {"audio": audio_key(AUDIO_ASSET)})],
         )
         self.assertEqual(
-            queue.enqueued, [(OWNER, str(AUDIO_ASSET), "transcribe", None)]
+            queue.enqueued,
+            [
+                (OWNER, str(AUDIO_ASSET), "transcribe", None),
+                (OWNER, str(AUDIO_ASSET), "describe_keyframes", None),
+                (OWNER, str(SILENT_ASSET), "describe_keyframes", None),
+            ],
         )
 
         content, content_type = store.objects[audio_key(AUDIO_ASSET)]
@@ -251,7 +266,7 @@ class BackfillAudioTest(TestCase):
         self.assertEqual(streams[0]["sample_rate"], "16000")
         self.assertEqual(streams[0]["channels"], 1)
 
-    def test_process_asset_skips_silent_proxy_cleanly(self):
+    def test_process_asset_silent_proxy_enqueues_keyframes_without_audio(self):
         store = FakeStore()
         store.add(proxy_key(SILENT_ASSET), self.proxy_silent)
         queue = FakeQueue([], [])
@@ -267,4 +282,116 @@ class BackfillAudioTest(TestCase):
         self.assertFalse(result)
         self.assertEqual(store.uploads, [])
         self.assertEqual(queue.upserts, [])
-        self.assertEqual(queue.enqueued, [])
+        self.assertEqual(
+            queue.enqueued,
+            [(OWNER, str(SILENT_ASSET), "describe_keyframes", None)],
+        )
+
+    def test_process_asset_audio_proxy_enqueues_transcribe_and_keyframes(self):
+        store = FakeStore()
+        store.add(proxy_key(AUDIO_ASSET), self.proxy_with_audio)
+        queue = FakeQueue([], [])
+
+        result = process_asset(
+            queue,
+            store,
+            UUID(OWNER),
+            AUDIO_ASSET,
+            proxy_key(AUDIO_ASSET),
+            self.scratch,
+        )
+        self.assertTrue(result)
+        self.assertEqual(store.uploads, [audio_key(AUDIO_ASSET)])
+        self.assertEqual(
+            queue.upserts,
+            [(OWNER, str(AUDIO_ASSET), {"audio": audio_key(AUDIO_ASSET)})],
+        )
+        self.assertEqual(
+            queue.enqueued,
+            [
+                (OWNER, str(AUDIO_ASSET), "transcribe", None),
+                (OWNER, str(AUDIO_ASSET), "describe_keyframes", None),
+            ],
+        )
+
+    def test_backfill_continues_past_asset_failure(self):
+        assets = self.video_assets(AUDIO_ASSET, FAILING_ASSET)
+        derivatives = [
+            {
+                "owner_id": OWNER,
+                "asset_id": str(AUDIO_ASSET),
+                "kind": "proxy",
+                "status": "ready",
+                "storage_key": proxy_key(AUDIO_ASSET),
+            },
+            {
+                "owner_id": OWNER,
+                "asset_id": str(FAILING_ASSET),
+                "kind": "proxy",
+                "status": "ready",
+                "storage_key": proxy_key(FAILING_ASSET),
+            },
+        ]
+        store = FakeStore()
+        store.add(proxy_key(AUDIO_ASSET), self.proxy_with_audio)
+        # FAILING_ASSET's proxy key is missing from the store, so _download raises.
+        queue = FakeQueue(assets, derivatives)
+
+        summary = backfill(
+            queue, store, UUID(OWNER), limit=10, apply=True, scratch=self.scratch
+        )
+        self.assertEqual(
+            summary, {"eligible": 2, "processed": 1, "silent": 0, "failed": 1}
+        )
+        self.assertEqual(store.uploads, [audio_key(AUDIO_ASSET)])
+        self.assertEqual(
+            queue.enqueued,
+            [
+                (OWNER, str(AUDIO_ASSET), "transcribe", None),
+                (OWNER, str(AUDIO_ASSET), "describe_keyframes", None),
+            ],
+        )
+
+    def test_run_startup_backfill_logs_events_and_survives_failures(self):
+        assets = self.video_assets(AUDIO_ASSET, FAILING_ASSET)
+        derivatives = [
+            {
+                "owner_id": OWNER,
+                "asset_id": str(AUDIO_ASSET),
+                "kind": "proxy",
+                "status": "ready",
+                "storage_key": proxy_key(AUDIO_ASSET),
+            },
+            {
+                "owner_id": OWNER,
+                "asset_id": str(FAILING_ASSET),
+                "kind": "proxy",
+                "status": "ready",
+                "storage_key": proxy_key(FAILING_ASSET),
+            },
+        ]
+        store = FakeStore()
+        store.add(proxy_key(AUDIO_ASSET), self.proxy_with_audio)
+        queue = FakeQueue(assets, derivatives)
+        events = []
+
+        summary = run_startup_backfill(
+            queue,
+            store,
+            UUID(OWNER),
+            self.scratch,
+            lambda event, **fields: events.append((event, fields)),
+        )
+        self.assertEqual(
+            summary, {"eligible": 2, "processed": 1, "silent": 0, "failed": 1}
+        )
+        self.assertEqual(
+            [event for event, _ in events],
+            ["backfill_started", "backfill_asset_failed", "backfill_complete"],
+        )
+        self.assertEqual(events[0][1], {"owner": OWNER})
+        self.assertEqual(events[1][1], {"asset_id": str(FAILING_ASSET), "error": "MediaError"})
+        self.assertEqual(
+            events[2][1],
+            {"eligible": 2, "processed": 1, "silent": 0, "failed": 1},
+        )

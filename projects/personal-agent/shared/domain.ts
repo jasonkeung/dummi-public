@@ -60,6 +60,7 @@ export interface Run extends Scope {
   parentRunId?: string;
   depth: number;
   idempotencyKey?: string;
+  newConversation?: boolean;
   correlationToken: string;
   targetId: string;
   adapter: Target["adapter"];

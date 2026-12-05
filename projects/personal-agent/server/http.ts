@@ -173,7 +173,11 @@ export function createApi(auth: AuthProvider, workspace: Workspace, runs: RunSer
         }
         if (collection && method === 'POST') {
           const data = await body(request);
+          if (data.newConversation !== undefined && typeof data.newConversation !== 'boolean') {
+            throw new HttpError(400, 'newConversation must be a boolean.');
+          }
           return json(response, await runs.submitRun(scope, {
+            newConversation: data.newConversation === true ? true : undefined,
             channelId: required(data, 'channelId', 100), input: required(data, 'input'),
             targetId: textField(data, 'targetId', { max: 100 }),
             parentRunId: textField(data, 'parentRunId', { max: 100 }),

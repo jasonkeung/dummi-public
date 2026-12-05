@@ -21,7 +21,7 @@ npm run dev -w @jasonkeung/personal-agent
 
 Open http://localhost:5174. Vite proxies the API to the Node server on port 3030. Pick a channel and send a prompt to try the local harness. Channel documents, instructions, memory notes, runs, and messages persist under `projects/personal-agent/.data/` when using the workspace scripts.
 
-Milestone 1 uses the JSON store in development and in the built server. Run one server per data directory. PostgreSQL runtime storage is pending. To apply the PostgreSQL schema separately, run `DATABASE_URL=… npm run migrate -w @jasonkeung/personal-agent`. The app rejects `DATABASE_URL` at startup until the PostgreSQL store is wired.
+Set `DATABASE_URL` to use PostgreSQL. The server applies pending migrations at startup. To run migrations separately, use `DATABASE_URL=… npm run migrate -w @jasonkeung/personal-agent`. With the JSON store, run one server per data directory.
 
 To build and run the container from the repository root:
 
@@ -30,7 +30,7 @@ docker build -f projects/personal-agent/Dockerfile -t personal-agent .
 docker run --rm -p 127.0.0.1:3030:3030 -v personal-agent-data:/app/.data personal-agent
 ```
 
-Open http://localhost:3030 for the PWA. Add `-e PERSONAL_AGENT_AUTH_TOKEN` to pass an exported token to the container when exposing it beyond localhost. The PWA prompts for the token and keeps it in the current browser session. API clients use the `Authorization: Bearer …` header.
+Open http://localhost:3030 for the PWA. Add `-e PERSONAL_AGENT_AUTH_TOKEN` to pass an exported token to the container when exposing it beyond localhost. The PWA prompts for the token and keeps it in local storage until you sign out. Open `/#token=<URL-encoded-token>` for one-tap sign-in. The PWA clears the fragment as soon as it reads it. API clients use the `Authorization: Bearer …` header.
 
 ## Scripts
 
@@ -50,9 +50,15 @@ npm run typecheck -w @jasonkeung/personal-agent
 | `HOST` | `0.0.0.0` | HTTP bind host |
 | `PERSONAL_AGENT_AUTH_TOKEN` | _(unset in dev)_ | Optional bearer token gating `/api/*` (set in production) |
 | `PERSONAL_AGENT_DATA_DIR` | `./.data` | Local JSON persistence path when `DATABASE_URL` is unset |
-| `DATABASE_URL` | _(unset)_ | Used by the standalone migration command. PostgreSQL runtime storage is pending. |
-| `PERSONAL_AGENT_HARNESS` | `fake` | Active harness adapter (`fake` in M1; `boat` wired in M2) |
-| `BOAT_API_KEY` | _(unset)_ | Boat API key for `BoatHarnessAdapter` (M2+) |
-| `BOAT_API_URL` | `https://api.boat.dev` | Boat API base URL |
+| `DATABASE_URL` | _(unset)_ | PostgreSQL connection string for runtime storage and migrations |
+| `PERSONAL_AGENT_HARNESS` | `fake` | Active adapter for the two main targets (`fake` or `boat`) |
+| `BOAT_API_KEY` | _(unset)_ | Boat API key required to enable Boat targets |
+| `BOAT_API_URL` | `https://boat.dev/api/v1` | Boat API base URL |
 | `BOAT_PERSONAL_SANDBOX_ID` | _(unset)_ | Explicit sandbox ID for `main-personal-agent` |
 | `BOAT_DEV_SANDBOX_ID` | _(unset)_ | Explicit sandbox ID for `main-dev` |
+| `BOAT_PERSONAL_HARNESS` | `codex` | Boat provider for the personal target |
+| `BOAT_DEV_HARNESS` | `codex` | Boat provider for the development target |
+| `BOAT_DEFAULT_MODEL` | _(unset)_ | Optional model override for Boat prompts |
+| `BOAT_DEFAULT_REASONING_EFFORT` | _(unset)_ | Optional reasoning effort override for Boat prompts |
+
+A Boat target also needs its sandbox ID to be enabled. Follow-up prompts continue the latest completed conversation for the channel and target when the sandbox matches. Use **New conversation** in the composer to start fresh.

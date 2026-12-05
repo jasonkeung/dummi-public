@@ -59,15 +59,20 @@ export async function createApp(options: {
   webRoot?: string;
 } = {}) {
   const env = options.env ?? process.env;
-  const store = options.store ?? await createStore(env);
   const harness = env.PERSONAL_AGENT_HARNESS ?? 'fake';
   if (harness !== 'fake' && harness !== 'boat') throw new Error('PERSONAL_AGENT_HARNESS must be fake or boat.');
+  const store = options.store ?? await createStore(env);
   const runs = new RunService(store, {
     fake: options.fake ?? new FakeHarnessAdapter(),
     boat: options.boat ?? new BoatHarnessAdapter(env),
   });
-  const worker = new Worker(runs);
-  await runs.reconcileInFlightRuns();
+  const worker = new Worker(runs, harness === 'boat' ? 1000 : 100);
+  try {
+    await runs.reconcileInFlightRuns();
+  } catch (error) {
+    if (!options.store) await store.close?.();
+    throw error;
+  }
   const api = createApi(options.auth ?? bearerAuth(env.PERSONAL_AGENT_AUTH_TOKEN), new Workspace(store), runs);
 
   const server = createServer(async (request, response) => {
@@ -94,17 +99,25 @@ export async function createApp(options: {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  const { server, worker } = await createApp();
+  const { server, store, worker } = await createApp();
   const host = process.env.HOST ?? '0.0.0.0';
   const port = Number(process.env.PORT ?? 3030);
   server.listen(port, host, () => {
     worker.start();
     console.log(`Personal Agent listening on http://${host}:${port}`);
   });
+  let stopping = false;
   const stop = async () => {
-    server.close();
+    if (stopping) return;
+    stopping = true;
+    const closed = new Promise<void>(resolve => server.close(() => resolve()));
     server.closeAllConnections();
-    await worker.stop();
+    try {
+      await worker.stop();
+      await closed;
+    } finally {
+      await store.close?.();
+    }
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);

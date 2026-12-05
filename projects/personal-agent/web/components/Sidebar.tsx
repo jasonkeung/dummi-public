@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@jasonkeung/design-system/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@jasonkeung/design-system/dialog';
 import { Input } from '@jasonkeung/design-system/input';
-import { Box, Hash, Menu, Plus } from 'lucide-react';
+import { Box, Hash, LogOut, Menu, Plus } from 'lucide-react';
 import type { Channel, Target } from '../../shared/domain.js';
 import { errorMessage } from '../api.js';
 
@@ -14,9 +14,10 @@ interface NavigationProps {
   targetId: string;
   onTarget: (id: string) => void;
   onCreate: (name: string) => Promise<void>;
+  onSignOut?: () => void;
 }
 
-function Navigation({ channels, current, onChannel, targets, targetId, onTarget, onCreate }: NavigationProps) {
+function Navigation({ channels, current, onChannel, targets, targetId, onTarget, onCreate, onSignOut }: NavigationProps) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,6 +71,11 @@ function Navigation({ channels, current, onChannel, targets, targetId, onTarget,
           </li>
         ))}
       </ul>
+      {onSignOut && (
+        <Button type="button" className="navigation-item sign-out" variant="ghost" onClick={onSignOut}>
+          <LogOut aria-hidden="true" /> Sign out
+        </Button>
+      )}
     </nav>
   );
 }

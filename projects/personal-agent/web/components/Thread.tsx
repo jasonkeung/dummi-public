@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { Button } from '@jasonkeung/design-system/button';
 import { Card } from '@jasonkeung/design-system/card';
 import { Input } from '@jasonkeung/design-system/input';
+import { Toggle } from '@jasonkeung/design-system/toggle';
 import { Textarea } from '@jasonkeung/design-system/textarea';
 import { ArrowUp, Check, Circle, CornerDownRight, FileText, Hash, Sparkles } from 'lucide-react';
 import Markdown from 'react-markdown';
@@ -99,9 +100,10 @@ export function Thread({ channel, messages, runs, targets, targetId, onTarget, c
   onTarget: (id: string) => void; client: Client; refresh: () => void;
 }) {
   const [input, setInput] = useState('');
+  const [newConversation, setNewConversation] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const retry = useRef<{ input: string; target: string; key: string } | null>(null);
+  const retry = useRef<{ input: string; target: string; newConversation: boolean; key: string } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const runsById = new Map(runs.map(run => [run.id, run]));
@@ -117,17 +119,19 @@ export function Thread({ channel, messages, runs, targets, targetId, onTarget, c
     event.preventDefault();
     const prompt = input.trim();
     if (!prompt || !targetId || busy) return;
-    if (retry.current?.input !== prompt || retry.current?.target !== targetId) {
+    if (retry.current?.input !== prompt || retry.current?.target !== targetId || retry.current?.newConversation !== newConversation) {
       const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
-      retry.current = { input: prompt, target: targetId, key };
+      retry.current = { input: prompt, target: targetId, newConversation, key };
     }
     setBusy(true);
     setError('');
     try {
       await client.request('/runs', 'POST', {
         channelId: channel.id, targetId, input: prompt, idempotencyKey: retry.current.key,
+        ...(newConversation ? { newConversation: true } : {}),
       });
       setInput('');
+      setNewConversation(false);
       retry.current = null;
       follow.current = true;
       refresh();
@@ -179,6 +183,9 @@ export function Thread({ channel, messages, runs, targets, targetId, onTarget, c
             value={input} disabled={busy} onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => setInput(event.target.value)} />
           <div className="composer-bar">
             <Choice label="Run target and harness" value={targetId || null} options={options} onChange={onTarget} disabled={busy || !options.length} />
+            <Toggle className="new-conversation" variant="default" size="sm" pressed={newConversation} onPressedChange={setNewConversation} disabled={busy}>
+              New conversation
+            </Toggle>
             <Button className="send-button" type="submit" size="icon" aria-label="Send prompt" disabled={busy || !targetId || !input.trim()}>
               <ArrowUp aria-hidden="true" />
             </Button>

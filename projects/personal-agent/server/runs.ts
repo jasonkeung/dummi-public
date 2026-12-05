@@ -14,9 +14,16 @@ export interface RunSubmission {
   targetId?: string;
   parentRunId?: string;
   idempotencyKey?: string;
+  newConversation?: boolean;
   input: string;
 }
 
+function boatTurnInFlight(state: Readonly<State>, run: Run) {
+  return run.adapter === 'boat' && !run.newConversation && state.runs.some(other =>
+    other.id !== run.id && other.adapter === 'boat' && other.channelId === run.channelId && other.targetId === run.targetId &&
+    owns(run, other) && (other.status === 'dispatching' || other.status === 'running'),
+  );
+}
 
 function finish(state: State, run: Run, status: Run['status'], result: Partial<HarnessStatus> = {}) {
   const timestamp = now();
@@ -43,7 +50,8 @@ export class RunService {
       const existing = request.idempotencyKey && state.runs.find(run => owns(scope, run) && run.idempotencyKey === request.idempotencyKey);
       if (existing) {
         if (existing.channelId !== request.channelId || existing.input !== request.input ||
-            existing.targetId !== (request.targetId ?? 'main-personal-agent') || existing.parentRunId !== request.parentRunId) {
+            existing.targetId !== (request.targetId ?? 'main-personal-agent') || existing.parentRunId !== request.parentRunId ||
+            Boolean(existing.newConversation) !== Boolean(request.newConversation)) {
           throw new HttpError(409, 'Idempotency key already belongs to a different submission.');
         }
         return existing;
@@ -115,6 +123,7 @@ export class RunService {
       await this.adapters[run.adapter].steer(run.remoteRun, message);
       return this.store.transact(state => {
         const current = this.requireRun(state, scope, id);
+        if (current.status !== 'running') return current;
         appendEvent(state, current, 'steered', { message });
         current.updatedAt = now();
         return current;
@@ -132,7 +141,8 @@ export class RunService {
       if (run.remoteRun) await adapter.interrupt(run.remoteRun);
       const result = await this.store.transact(state => {
         const current = this.requireRun(state, scope, id);
-        finish(state, current, 'cancelled');
+        if (current.status === 'dispatching') throw new HttpError(409, 'Dispatch outcome is unknown.');
+        if (isActive(current)) finish(state, current, 'cancelled');
         return current;
       });
       if (adapter instanceof FakeHarnessAdapter && run.remoteRun) adapter.forget(run.remoteRun);
@@ -141,19 +151,33 @@ export class RunService {
   }
 
   async reconcileInFlightRuns() {
-    const snapshot = await this.store.transact(state => {
-      for (const run of state.runs) {
-        if (run.status !== 'dispatching' && run.status !== 'running') continue;
-        if (!run.remoteRun) {
-          finish(state, run, 'indeterminate', { error: 'Remote submission could not be confirmed after restart.' });
-        } else if (run.status === 'dispatching') {
-          run.status = 'running';
-          run.updatedAt = now();
-          appendEvent(state, run, 'running');
+    const candidates = await this.store.read(state => state.runs.filter(run =>
+      run.status === 'dispatching' || (run.status === 'running' && !run.remoteRun),
+    ).map(run => ({
+      run,
+      target: state.targets.find(target => target.id === run.targetId),
+      sandboxId: state.events.findLast(event => event.runId === run.id && event.kind === 'dispatching')?.payload.sandboxId,
+    })));
+    for (const { run, target, sandboxId } of candidates) {
+      const adapter = this.adapters[run.adapter];
+      const remoteRun = run.remoteRun ?? (target && await adapter.reconcile?.({
+        ...target, sandboxId: typeof sandboxId === 'string' ? sandboxId : target.sandboxId,
+      }, run.correlationToken).catch(() => undefined));
+      await this.store.transact(state => {
+        const current = this.requireRun(state, run, run.id);
+        if (current.status !== 'dispatching' && (current.status !== 'running' || current.remoteRun)) return;
+        const handle = current.remoteRun ?? remoteRun;
+        if (handle) {
+          Object.assign(current, { remoteRun: handle, status: 'running', updatedAt: now() });
+          appendEvent(state, current, 'running');
+        } else {
+          finish(state, current, 'indeterminate', { error: 'Remote submission could not be confirmed after restart.' });
         }
-      }
-      return { runs: state.runs.filter(run => run.status === 'running'), events: state.events };
-    });
+      });
+    }
+    const snapshot = await this.store.read(state => ({
+      runs: state.runs.filter(run => run.status === 'running'), events: state.events,
+    }));
     for (const run of snapshot.runs) {
       const adapter = this.adapters[run.adapter];
       if (adapter instanceof FakeHarnessAdapter) adapter.restore(run, snapshot.events);
@@ -173,19 +197,23 @@ export class RunService {
   }
 
   private async dispatch(run: Run) {
-    const { target, channel, notes } = await this.store.read(state => ({
+    const { target, channel, notes, waiting } = await this.store.read(state => ({
+      waiting: boatTurnInFlight(state, run),
       target: state.targets.find(item => item.id === run.targetId && item.workspaceId === run.workspaceId && item.enabled),
       channel: state.channels.find(item => item.id === run.channelId && owns(run, item)),
       notes: state.notes.filter(note => owns(run, note) && (!note.channelId || note.channelId === run.channelId)),
     }));
     const adapter = this.adapters[run.adapter];
     const fail = (status: 'failed' | 'indeterminate', error: unknown) => this.store.transact(state => {
-      finish(state, this.requireRun(state, run, run.id), status, { error: error instanceof Error ? error.message : String(error) });
+      const current = this.requireRun(state, run, run.id);
+      if (current.status !== (status === 'failed' ? 'queued' : 'dispatching')) return;
+      finish(state, current, status, { error: error instanceof Error ? error.message : String(error) });
     });
     if (!target || !channel || target.adapter !== run.adapter) {
       await fail('failed', 'Channel or execution target is unavailable.');
       return;
     }
+    if (waiting) return;
     let sandboxId: string;
     try {
       ({ sandboxId } = await adapter.ensureReady(target));
@@ -193,16 +221,27 @@ export class RunService {
       await fail('failed', error);
       return;
     }
-    await this.store.transact(state => {
+    const dispatch = await this.store.transact(state => {
       const current = this.requireRun(state, run, run.id);
+      if (current.status !== 'queued' || boatTurnInFlight(state, current)) return;
+      const previous = !current.newConversation && state.runs.filter(candidate =>
+        candidate.status === 'completed' && candidate.channelId === run.channelId && candidate.targetId === run.targetId &&
+        candidate.adapter === run.adapter && candidate.harness === target.harness && owns(run, candidate) &&
+        candidate.remoteRun?.sandboxId === sandboxId && candidate.remoteRun.conversationId,
+      ).reduce<Run | undefined>((latest, candidate) =>
+        !latest || (candidate.completedAt ?? candidate.updatedAt) >= (latest.completedAt ?? latest.updatedAt) ? candidate : latest, undefined);
       current.status = 'dispatching';
       current.updatedAt = now();
       appendEvent(state, current, 'dispatching', { correlationToken: current.correlationToken, sandboxId });
+      return { conversationId: previous ? previous.remoteRun?.conversationId : undefined };
     });
+    if (!dispatch) return;
     let remoteRun;
     try {
       remoteRun = await adapter.submit({ ...target, sandboxId }, {
         prompt: run.input, correlationToken: run.correlationToken, instructions: channel.instructions,
+        conversationId: dispatch.conversationId,
+        document: channel.surfaceType === 'doc' && typeof channel.surfaceState.text === 'string' ? channel.surfaceState.text : undefined,
         notes: notes.map(({ title, body }) => ({ title, body })),
       });
       if (!remoteRun.sandboxId || !remoteRun.conversationId || !remoteRun.promptId) {
@@ -215,6 +254,7 @@ export class RunService {
     try {
       await this.store.transact(state => {
         const current = this.requireRun(state, run, run.id);
+        if (current.status !== 'dispatching') return;
         Object.assign(current, { remoteRun, status: 'running', updatedAt: now() });
         appendEvent(state, current, 'running');
       });
@@ -227,10 +267,14 @@ export class RunService {
     if (!run.remoteRun) return;
     const adapter = this.adapters[run.adapter];
     const result = await adapter.status(run.remoteRun);
-    const { events, nextCursor } = await adapter.events(run.remoteRun, run.remoteCursor);
+    const { events, nextCursor } = await adapter.events(run.remoteRun, run.remoteCursor).catch(error => {
+      if (result.state === 'running') throw error;
+      return { events: [], nextCursor: run.remoteCursor };
+    });
     if (!events.length && result.state === 'running') return;
     await this.store.transact(state => {
       const current = this.requireRun(state, run, run.id);
+      if (current.status !== 'running' || current.remoteCursor !== run.remoteCursor) return;
       for (const event of events) appendEvent(state, current, event.kind, event.payload);
       current.remoteCursor = nextCursor;
       current.updatedAt = now();

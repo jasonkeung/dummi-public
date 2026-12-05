@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type FormEvent } from 'react';
 import { Button } from '@jasonkeung/design-system/button';
 import { Input } from '@jasonkeung/design-system/input';
 import { Hash, PanelLeft, PanelRight, Sparkles } from 'lucide-react';
@@ -40,10 +40,27 @@ interface WorkspaceData {
   notes: Note[];
 }
 
+const tokenKey = 'personal-agent-token';
+
+function readToken() {
+  const { hash, pathname, search } = window.location;
+  if (hash.startsWith('#token=')) {
+    window.history.replaceState(null, '', pathname + search);
+    try {
+      const token = decodeURIComponent(hash.slice('#token='.length));
+      if (token) localStorage.setItem(tokenKey, token);
+    } catch (error) {
+      if (!(error instanceof URIError)) throw error;
+    }
+  }
+  return localStorage.getItem(tokenKey) ?? '';
+}
+
 const emptyWorkspace: WorkspaceData = { channels: [], messages: [], targets: [], runs: [], notes: [] };
 
 export function App() {
-  const [token, setToken] = useState(() => sessionStorage.getItem('personal-agent-token') ?? '');
+  const [token, setToken] = useState<string>();
+  useLayoutEffect(() => { setToken(readToken()); }, []);
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState(emptyWorkspace);
@@ -53,11 +70,19 @@ export function App() {
   const [sidebar, setSidebar] = useState(true);
   const [brain, setBrain] = useState(true);
   const [mobileView, setMobileView] = useState<'thread' | 'brain'>('thread');
-  const client = useMemo(() => createClient(token), [token]);
+  const client = useMemo(() => createClient(token ?? ''), [token]);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
 
+  const signOut = useCallback(() => {
+    localStorage.removeItem(tokenKey);
+    setToken('');
+    setData(emptyWorkspace);
+    setError('');
+    setLocked(true);
+  }, []);
+
   useEffect(() => {
-    if (locked) return;
+    if (locked || token === undefined) return;
     const controller = new AbortController();
     let loading = false;
     async function load() {
@@ -82,9 +107,7 @@ export function App() {
       } catch (failure) {
         if (signal.aborted) return;
         if (failure instanceof ApiError && failure.status === 401) {
-          sessionStorage.removeItem('personal-agent-token');
-          setData(emptyWorkspace);
-          setLocked(true);
+          signOut();
         } else {
           setError(errorMessage(failure));
         }
@@ -95,10 +118,10 @@ export function App() {
     void load();
     const timer = setInterval(() => void load(), 2000);
     return () => { controller.abort(); clearInterval(timer); };
-  }, [client, locked, requestedChannel, revision]);
+  }, [client, locked, requestedChannel, revision, signOut, token]);
 
   if (locked) return <TokenForm onToken={next => {
-    sessionStorage.setItem('personal-agent-token', next);
+    localStorage.setItem(tokenKey, next);
     setToken(next);
     setLocked(false);
   }} />;
@@ -112,6 +135,7 @@ export function App() {
     channels: data.channels, current: channel?.id ?? '', targets: data.targets, targetId,
     onChannel: (id: string) => { setRequestedChannel(id); setMobileView('thread'); },
     onTarget: setRequestedTarget,
+    onSignOut: token && data.channels.length > 0 ? signOut : undefined,
     onCreate: async (name: string) => {
       const created = await client.request<Channel>('/channels', 'POST', { name, surfaceType: 'doc' });
       setData(current => ({ ...current, channels: [...current.channels, created] }));
